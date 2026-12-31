@@ -1,0 +1,127 @@
+import { useState } from "react";
+import {
+  Badge, Button, Caption1, Card, Input, Link, Subtitle1, Switch, Tab, TabList,
+  Text, Title3, makeStyles, tokens,
+} from "@fluentui/react-components";
+import { Info20Regular, Search20Regular, Settings20Regular } from "@fluentui/react-icons";
+import icon from "../assets/app-icon.png";
+import { packages } from "../assets/licenses.json";
+import { BRAND } from "../lib/brand";
+import type { AppSettings } from "../lib/settings";
+import { PageEnter } from "./Motion";
+
+const options = [
+  ["autoStartSilent", "开机自启（静默启动）", "系统登录时自动在后台启动，不弹出主窗口"],
+  ["hideDockInBackground", "后台隐藏 Dock，驻留菜单栏（macOS）", "关闭窗口退入后台时隐藏程序坞图标，仅保留顶部菜单栏图标"],
+  ["autoStartOmininet", "启动时自动开启局域网服务", `打开应用后自动启动 ${BRAND.ominiNet.name} 局域网互传服务`],
+  ["autoStartMcp", "启动时自动开启 MCP 服务器", "打开应用后自动启动本地 MCP 服务，供 AI 客户端随时连接"],
+] as const;
+
+const useStyles = makeStyles({
+  layout: {
+    display: "grid", gridTemplateColumns: "180px minmax(0, 1fr)", gap: "20px", alignItems: "start",
+    "@media (max-width: 680px)": { gridTemplateColumns: "minmax(0, 1fr)" },
+  },
+  nav: {
+    "@media (max-width: 680px)": { flexDirection: "row" },
+  },
+  card: { padding: "clamp(14px, 3vw, 28px)", gap: "16px", overflowWrap: "anywhere" },
+  row: {
+    display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap",
+    justifyContent: "space-between",
+  },
+  item: {
+    display: "flex", flexDirection: "column", gap: "6px", paddingTop: "16px",
+    borderTop: `1px solid ${tokens.colorNeutralStroke2}`,
+  },
+  filters: { flexWrap: "wrap", "& button": { paddingInline: "6px" } },
+});
+
+function About({ version }: { version: string }) {
+  const styles = useStyles();
+  const [filter, setFilter] = useState("all");
+  const [query, setQuery] = useState("");
+  const results = packages.filter(p =>
+    (filter === "all" || filter === p.ecosystem) &&
+    [p.name, p.version, p.license, p.description].join(" ").toLowerCase().includes(query.trim().toLowerCase())
+  );
+
+  return (
+    <Card className={styles.card}>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
+        <img src={icon} width={84} height={84} alt="" style={{ borderRadius: 18 }} />
+        <Title3>{BRAND.product.name}</Title3>
+        <Badge appearance="tint">v{version}</Badge>
+        <Link href={BRAND.product.repoUrl} target="_blank" rel="noopener noreferrer">项目仓库</Link>
+      </div>
+      <Subtitle1>开源软件说明</Subtitle1>
+      <div className={styles.row}>
+        <TabList className={styles.filters} selectedValue={filter} onTabSelect={(_, d) => setFilter(String(d.value))}>
+          <Tab value="all">全部</Tab>
+          <Tab value="npm">前端 (npm)</Tab>
+          <Tab value="cargo">核心引擎 (Cargo)</Tab>
+        </TabList>
+        <Input aria-label="搜索开源软件" contentBefore={<Search20Regular />} placeholder="搜索软件或许可证"
+          value={query} onChange={(_, d) => setQuery(d.value)} />
+      </div>
+      {!results.length && <Text>没有找到匹配的软件。</Text>}
+      {results.map(p => (
+        <div key={`${p.ecosystem}/${p.name}@${p.version}`} className={styles.item}>
+          <div className={styles.row}>
+            <Text weight="semibold">{p.name} <Caption1>v{p.version}</Caption1></Text>
+            <Badge appearance="outline" color="informative">{p.license}</Badge>
+          </div>
+          <Text style={{ color: tokens.colorNeutralForeground2 }}>{p.description || "暂无说明"}</Text>
+          <Link href={p.url || BRAND.product.repoUrl} target="_blank" rel="noopener noreferrer">查看仓库</Link>
+        </div>
+      ))}
+    </Card>
+  );
+}
+
+interface Props {
+  section: "general" | "about";
+  onSectionChange: (section: "general" | "about") => void;
+  version: string;
+  settings: AppSettings;
+  saving: boolean;
+  error: string;
+  save: (change: Partial<AppSettings>) => Promise<boolean>;
+  onReplay: () => void;
+}
+
+export default function SettingsPage({ section, onSectionChange, version, settings, saving, error, save, onReplay }: Props) {
+  const styles = useStyles();
+  return (
+    <div className={styles.layout}>
+      <TabList vertical className={styles.nav} selectedValue={section}
+        onTabSelect={(_, d) => onSectionChange(d.value === "about" ? "about" : "general")}>
+        <Tab value="general" icon={<Settings20Regular />}>通用</Tab>
+        <Tab value="about" icon={<Info20Regular />}>关于</Tab>
+      </TabList>
+      <PageEnter key={section}>
+        <div>
+          {section === "about" ? <About version={version} /> : (
+            <Card className={styles.card}>
+              <Subtitle1>通用</Subtitle1>
+              {options.map(([key, title, description]) => (
+                <div key={key} className={styles.item}>
+                  <div className={styles.row}>
+                    <div style={{ display: "grid", flex: "1 1 160px", gap: 4 }}>
+                      <Text weight="semibold">{title}</Text>
+                      <Caption1 id={key} style={{ color: tokens.colorNeutralForeground2 }}>{description}</Caption1>
+                    </div>
+                    <Switch aria-label={title} aria-describedby={key} disabled={saving} checked={settings[key]}
+                      onChange={(_, d) => void save({ [key]: d.checked })} />
+                  </div>
+                </div>
+              ))}
+              {error && <Text role="alert" style={{ color: tokens.colorStatusDangerForeground1 }}>{error}</Text>}
+              <Button style={{ alignSelf: "start" }} disabled={saving} onClick={onReplay}>重新查看「开始」欢迎页</Button>
+            </Card>
+          )}
+        </div>
+      </PageEnter>
+    </div>
+  );
+}

@@ -12,36 +12,56 @@
 Omini ORION is an omni-domain runtime and intelligent orchestration nexus — a
 cross-platform desktop app that opens to a modern OA-style welcome workspace with a
 Microsoft Azure-style top menu bar and animated mega-menu **App Matrix**, backed by a Rust
-core engine, and (planned) an MCP server through which AI clients can drive the same
-capabilities.
+core engine and a local **MCP Streamable HTTP server** through which AI clients drive the
+same capabilities.
 
 ## Status
 
-**MVP + OA Workspace UI Refresh + Omini Net (2026-12-31).** Working desktop app shell
-(Tauri 2 + React + Fluent 2) with an OA-style welcome home page, Azure-style top navigation
-bar with animated mega menus (`Omini`, `File`, `Edit`, `Tools`, `Network`, `Intelligence`),
-drag-and-drop / click-to-select `DropZone` inputs for archive sources plus `PathPickerField`
-(input + native-browse button) for output/destination paths, a Simplified Chinese (简体中文)
-responsive desktop UI with the custom Omini SVG wordmark, and six app panels — File
-Transport, Quick Pack, Batch Unzip, File Checksum, JSON / YAML, and QR Code. File Transport
-offers **Omini Net** — LocalSend v2 protocol-compatible LAN discovery plus HTTPS
-send/receive, broadcasting the alias `Omini Net | <name>`, with live transfer progress and
-speed — alongside the original HTTP Web Share with QR code. Quick Pack packs to `.tar` or
-`.tar.gz` with a chosen compression level and a live percentage bar; Batch Unzip smart-scans
-a folder of archives and builds `{filename}` + `{num}` password templates interactively. Incoming Omini Net receives are confirmed through a pending-transfer
-prompt (`PendingTransfer`, the `omininet_respond_incoming` command, and the global
+**MVP + OA Workspace UI Refresh + Omini Net + MCP server (2026-12-31).** Working desktop
+app shell (Tauri 2 + React + Fluent 2) with a first-launch / version-update
+**Welcome screen** (`src/components/WelcomeScreen.tsx`), an OA-style welcome home page,
+Azure-style top navigation bar with animated mega menus (`Omini`, `File`, `Edit`, `Tools`,
+`Network`, `Intelligence`), drag-and-drop / click-to-select `DropZone` inputs for archive
+sources plus `PathPickerField` (input + native-browse button) for output/destination
+paths, a Simplified Chinese (简体中文) responsive desktop UI with the custom Omini SVG
+wordmark, and seven app panels — File Transport, Quick Pack, Batch Unzip, File Checksum,
+JSON / YAML, QR Code, and MCP Server. File Transport offers **Omini Net** — LocalSend
+v2 protocol-compatible LAN discovery plus HTTPS send/receive, broadcasting the alias
+`Omini Net | <name>`, with live transfer progress and speed — alongside the original
+HTTP Web Share with QR code. Quick Pack packs to `.tar` or `.tar.gz` with a chosen
+compression level and a live percentage bar; Batch Unzip smart-scans a folder of archives
+and builds `{filename}` + `{num}` password templates interactively. **QR Studio**
+(`qrcode_generate`) covers text, URL, and `WIFI:...` payloads with solid / vertical-gradient
+/ image-mask foregrounds, background color or transparent, dot and eye shapes, an
+independent eye color, quiet-zone margin, L/M/Q/H error correction, and SVG/PNG export.
+Incoming Omini Net receives are confirmed through a pending-transfer prompt
+(`PendingTransfer`, the `omininet_respond_incoming` command, and the global
 `IncomingTransferBanner`), the app stays alive in the system tray after the window is
 closed, macOS Dock re-opens the main window (`RunEvent::Reopen`), and native OS
 notifications are delivered via `tauri-plugin-notification`. The offline Web Share page
 served by `transfer` is a Fluent 2-style page with a 9-dot + Omini SVG brand lockup, a
 `文件` menu (`文件目录`, `保存全部` as a `GET /download-all` `.zip`), a `帮助` view, and a
-`Powered by Omini Net` link. All nine core modules are implemented and unit-tested in
-`orion-core` (34 unit tests), including the streaming Rust `checksum` module (MD5 +
-SHA-256), the `localsend` module, and the `brand` module, exposed through 20 Tauri
-commands. Brand strings and URLs come from the single-source `brand.json` registry at the
-repo root. Blocking core work runs off the UI thread via `spawn_blocking`, and `DropZone`
-opens native file pickers through `tauri-plugin-dialog`. The MCP server and installable
-bundles are next. See [mvp.md](mvp.md).
+`Powered by Omini Net` link.
+
+The **MCP server** (`crates/orion-core/src/mcp.rs`) listens on
+`127.0.0.1:19317/mcp` (Streamable HTTP) and exposes **16 tools** covering all ORION
+capabilities, managed from the MCP Server panel (`src/apps/mcp/McpPanel.tsx`,
+Intelligence category). A left-right split **Settings & About** page
+(`src/components/SettingsPage.tsx`, `src-tauri/src/settings.rs`) offers silent autostart
+(`tauri-plugin-autostart`), macOS background hide-Dock (`ActivationPolicy::Accessory`),
+auto-start Omini Net, auto-start MCP, and the About tab reads the auto-maintained
+`src/assets/licenses.json` (regenerated by `scripts/generate-licenses.mjs`). Native
+platform entry points: macOS App menu (`关于`, `设置…` `⌘,`), Linux File menu (KDE Global
+Menu compatible), and a system tray (`Omini ORION`, `设置`, `关于`, `退出`). Cross-platform
+app icons are regenerated from the official icon set (`src-tauri/icons/`,
+`src/assets/app-icon.png`).
+
+All ten core modules are implemented and unit-tested in `orion-core` (44 unit tests),
+including the streaming Rust `checksum` module (MD5 + SHA-256), the `localsend` module,
+the `mcp` module, and the `brand` module, exposed through 27 Tauri commands. Brand strings
+and URLs come from the single-source `brand.json` registry at the repo root. Blocking core
+work runs off the UI thread via `spawn_blocking`, and `DropZone` opens native file pickers
+through `tauri-plugin-dialog`. Installable bundles are next. See [mvp.md](mvp.md).
 
 ## Decisions log
 
@@ -63,3 +83,5 @@ with a short rationale so agents and contributors can see why things are the way
 | 2026-12-31 | Omini Net implements LocalSend v2 protocol compatibility in `orion-core::localsend` (LAN discovery + HTTPS send/receive) | Interoperates with LocalSend clients already on the network instead of inventing a private protocol |
 | 2026-12-31 | Broadcast alias format `Omini Net | <name>`, defaulting to the detected local IPv4 when no custom device name is set | Recognizable identity in LocalSend device lists without requiring configuration |
 | 2026-12-31 | Single-source brand registry `brand.json` at the repo root, consumed by `crates/orion-core/src/brand.rs` (compile-time embed) and `src/lib/brand.ts` | Proper nouns, `repoUrl`, and `poweredByUrl` are defined once and shared by the Rust core, the Web Share page, and the React UI |
+| 2026-12-31 | MCP server implemented as Streamable HTTP on `127.0.0.1:19317/mcp` in `orion-core::mcp`, 16 tools, no sidecar process | Loopback-only HTTP keeps AI clients local and avoids a separate SDK/process; one engine serves UI and MCP |
+| 2026-12-31 | Settings persisted as `settings.json` in the app config dir (`src-tauri/src/settings.rs`), surfaced by a split Settings & About page | Simple JSON store with `settings_get`/`settings_update` commands; About tab embeds `scripts/generate-licenses.mjs` output |

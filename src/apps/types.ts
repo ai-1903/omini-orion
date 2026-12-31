@@ -4,7 +4,8 @@ export type AppId =
   | "batch-unzip"
   | "file-checksum"
   | "json-yaml"
-  | "qrcode";
+  | "qrcode"
+  | "mcp-server";
 
 /** Top-level Azure-style menu categories (excluding the Omini overview menu). */
 export type MenuCategoryId =
@@ -23,7 +24,8 @@ export type IconName =
   | "unzip"
   | "checksum"
   | "code"
-  | "qrcode";
+  | "qrcode"
+  | "mcp";
 
 export interface AppDef {
   id: AppId;

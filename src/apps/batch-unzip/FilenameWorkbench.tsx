@@ -77,7 +77,7 @@ export default function FilenameWorkbench({ scan, rules, onChange, template, sta
   if (!archive) return <Text>此文件夹中没有 .zip 文件。</Text>;
   const pattern = archive.tokens.map(t => names[t.kind]).join(" + ");
   const mixed = scan.patternSummary.startsWith("Mixed filename patterns");
-  const previews = [archive, ...scan.archives.filter(a => a !== archive).slice(0, 2)];
+  const previews = scan.archives.slice(0, 3);
 
   function pill(token: FilenameToken, text: string, charIndex: number | null, delay: number) {
     const rule = { tokenIndex: token.index, tokenKind: token.kind, charIndex };
@@ -107,7 +107,7 @@ export default function FilenameWorkbench({ scan, rules, onChange, template, sta
 
   return (
     <Card appearance="outline" style={{ overflowWrap: "anywhere" }}>
-      <Subtitle1>文件名大爆炸</Subtitle1>
+      <Subtitle1>智能扫描</Subtitle1>
       <Text>共找到 {scan.archives.length} 个压缩包{mixed ? "，命名格式不一，当前示例为" : "，命名格式为"} {pattern}</Text>
       {scan.archives.length > 1 && (
         <Field label="示例文件">
@@ -142,6 +142,11 @@ export default function FilenameWorkbench({ scan, rules, onChange, template, sta
           {item.fileName} → {"{filename}"} = {value || "（空）"} → 密码：{password || "（空）"}
         </Text>;
       })}
+      {scan.archives.length > 3 && (
+        <Text size={200} style={{ color: tokens.colorNeutralForeground3 }}>
+          仅预览前 3 项，共 {scan.archives.length} 个压缩包
+        </Text>
+      )}
     </Card>
   );
 }

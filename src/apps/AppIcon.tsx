@@ -5,6 +5,7 @@ import {
   FolderZip24Regular,
   ShieldCheckmark24Regular,
   Code24Regular,
+  Sparkle24Regular,
   QrCode24Regular,
 } from "@fluentui/react-icons";
 import type { IconName } from "./types";
@@ -15,6 +16,7 @@ const ICONS: Record<IconName, ReactElement> = {
   unzip: <FolderZip24Regular />,
   checksum: <ShieldCheckmark24Regular />,
   code: <Code24Regular />,
+  mcp: <Sparkle24Regular />,
   qrcode: <QrCode24Regular />,
 };
 

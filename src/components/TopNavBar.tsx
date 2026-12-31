@@ -13,6 +13,7 @@ import {
 import {
   ChevronDown12Regular,
   GridDots24Filled,
+  Settings20Regular,
   Home20Regular,
   Sparkle16Regular,
 } from "@fluentui/react-icons";
@@ -27,6 +28,7 @@ export interface TopNavBarProps {
   /** Active local transfer URL, if File Transport is currently running. */
   transferSummary: string | null;
   onToggleMenu: (menu: TopMenuId) => void;
+  onSettings: () => void;
   onGoHome: () => void;
   onSelectApp: (id: AppId) => void;
 }
@@ -62,6 +64,9 @@ const useStyles = makeStyles({
     display: "flex",
     alignItems: "center",
     height: "100%",
+    minWidth: 0,
+    overflowX: "auto",
+    scrollbarWidth: "none",
     gap: "2px",
   },
   ominiButton: {
@@ -166,7 +171,8 @@ const useStyles = makeStyles({
     transform: "rotate(180deg)",
   },
   rightGroup: {
-    "@media (max-width: 620px)": { display: "none" },
+    flexShrink: 0,
+    "@media (max-width: 620px)": { "& > button:not([aria-label])": { display: "none" } },
     display: "flex",
     alignItems: "center",
     gap: tokens.spacingHorizontalS,
@@ -209,6 +215,7 @@ export default function TopNavBar({
   activeApp,
   transferSummary,
   onToggleMenu,
+  onSettings,
   onGoHome,
   onSelectApp,
 }: TopNavBarProps) {
@@ -293,6 +300,10 @@ export default function TopNavBar({
           </Button>
         )}
 
+        <Tooltip content="设置" relationship="label" positioning="below">
+          <Button appearance="subtle" aria-label="设置" icon={<Settings20Regular />}
+            className={styles.homeButton} onClick={onSettings} />
+        </Tooltip>
       </div>
     </header>
   );

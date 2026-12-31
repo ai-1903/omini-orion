@@ -1,8 +1,8 @@
 # Architecture
 
 Status: **agreed and implemented** — stack and scope decided 2026-12-31; first MVP
-scaffolded and working (see [mvp.md](mvp.md)). The MCP server is designed here but not
-built yet.
+scaffolded and working (see [mvp.md](mvp.md)); the MCP server is implemented as
+Streamable HTTP on `127.0.0.1:19317/mcp`.
 
 ## Scope
 
@@ -10,14 +10,20 @@ built yet.
   omni-domain orchestration hub for the things the user needs to run day to day.
 - It **runs an MCP (Model Context Protocol) server for AI**: AI clients connect to ORION
   over MCP and use it as an entry point to the runtime. The MCP server lives in the Rust
-  side (candidate SDK: the official Rust `rmcp` crate), independent of the UI.
-- MCP transports: **both** — `stdio` first (an AI client launches/attaches to ORION over
-  stdio), Streamable HTTP later (ORION listens on a local port).
+  side (`crates/orion-core/src/mcp.rs`), independent of the UI, and exposes **16 tools**
+  covering all ORION capabilities.
+- MCP transports: **Streamable HTTP implemented** — the server listens on
+  `127.0.0.1:19317/mcp` (loopback only), toggled by the MCP Server panel and the
+  auto-start-MCP setting. A stdio transport is not needed for now.
 - The UI opens to a modern **OA-style Welcome Home** workspace topped by a **Microsoft
   Azure-style menu bar** where each menu item (`Omini`, `File`, `Edit`, `Tools`, `Network`,
   `Intelligence`) expands into an animated **Mega Menu** containing the **App Matrix**.
   Every app is a capability module in `orion-core`, exposed both to the UI (Tauri command)
   and to AI (MCP tool). See [features/app-matrix.md](features/app-matrix.md).
+- First launch or a version update shows a **Welcome screen**
+  (`src/components/WelcomeScreen.tsx`); a left-right split **Settings & About** page
+  (`src/components/SettingsPage.tsx`) persists preferences through
+  `src-tauri/src/settings.rs`.
 - Desktop app only for now. A separate CLI / headless mode is **not required** — the MCP
   server is the programmatic surface.
 
@@ -44,25 +50,32 @@ built yet.
 ├── pnpm-lock.yaml
 ├── index.html                # Vite entry
 ├── vite.config.ts / tsconfig.json
+├── scripts/
+│   └── generate-licenses.mjs # Regenerates src/assets/licenses.json (npm + cargo packages)
 ├── src/                      # React + TypeScript UI (responsive desktop shell)
 │   ├── assets/logo.svg       # Custom Omini SVG wordmark (brand lockup)
-│   ├── components/           # TopNavBar, MegaMenu, HomePage, DropZone, PathPickerField, Motion, IncomingTransferBanner
+│   ├── assets/app-icon.png   # App icon source (official icon set)
+│   ├── assets/licenses.json  # Auto-maintained third-party license data (About tab)
+│   ├── components/           # TopNavBar, MegaMenu, HomePage, WelcomeScreen, SettingsPage, DropZone, PathPickerField, Motion, IncomingTransferBanner
 │   ├── apps/catalog.ts       # App Matrix catalog
 │   ├── apps/AppIcon.tsx      # App -> Fluent icon mapping
 │   ├── apps/<id>/            # One panel component per app
+│   ├── apps/mcp/McpPanel.tsx # MCP Server panel (Intelligence)
 │   ├── apps/file-transfer/OminiNetPanel.tsx  # Omini Net (LocalSend v2) tab of File Transport
 │   ├── apps/batch-unzip/FilenameWorkbench.tsx  # Interactive {filename} rule builder
 │   ├── lib/brand.ts          # Frontend consumer of brand.json
 │   ├── lib/hash.ts           # Client-side MD5/SHA-256 for browser preview
+│   ├── lib/settings.ts       # useSettings() hook over settings_get/settings_update
 │   └── lib/ipc.ts            # invoke() wrapper + error helper
 ├── src-tauri/                # Thin Tauri shell: commands, capabilities, config, icons
 │   ├── Cargo.toml
 │   ├── tauri.conf.json
 │   ├── capabilities/
-│   └── src/
+│   ├── icons/                # Cross-platform icons regenerated from the official icon set
+│   └── src/ (lib.rs, settings.rs)
 ├── crates/orion-core/        # Core engine — pure Rust, no Tauri dependency
 │   ├── Cargo.toml
-│   └── src/ (brand, checksum, error, localsend, pack, qrcode, textconf, transfer, unzip)
+│   └── src/ (brand, checksum, error, localsend, mcp, pack, qrcode, textconf, transfer, unzip)
 ├── docs/
 └── Cargo.toml                # Root Cargo workspace: members = ["src-tauri", "crates/orion-core"]
 ```
@@ -70,14 +83,18 @@ built yet.
 ## Boundaries
 
 - **`orion-core`** owns all domain logic and state. It knows nothing about Tauri, React, or
-  windows. The MCP server is a module inside the Rust side that exposes ORION's capabilities
-  to AI clients as MCP tools; it calls the same engine API the UI does.
+  windows. The MCP server (`mcp.rs`) is a module inside the Rust side that exposes ORION's
+  capabilities to AI clients as MCP tools over Streamable HTTP on `127.0.0.1:19317/mcp`;
+  it calls the same engine API the UI does.
 - **`src-tauri`** is a thin adapter: exposes `#[tauri::command]` handlers that call into
   `orion-core`, forwards progress via Tauri events, and holds permissions/capabilities.
   It also owns desktop integration: the system tray keeps the app alive after the window
-  closes, macOS `RunEvent::Reopen` re-shows the main window from the Dock, and
+  closes, macOS `RunEvent::Reopen` re-shows the main window from the Dock,
   `tauri-plugin-notification` raises native OS notifications (capability
-  `notification:default`).
+  `notification:default`), `tauri-plugin-autostart` drives silent login autostart, and
+  `settings.rs` persists preferences as JSON in the app config directory. Native menus:
+  macOS App menu (`关于`, `设置…` `⌘,`), Linux File menu (KDE Global Menu compatible), and
+  the tray menu (`Omini ORION`, `设置`, `关于`, `退出`).
 - **`src/` (React)** is presentation only: invokes commands and subscribes to events through
   `@tauri-apps/api`; no business logic.
 
@@ -92,9 +109,7 @@ built yet.
 
 ## Open questions (after MVP)
 
-- Which MCP tools to expose first and their transport wiring (stdio server inside the
-  desktop process vs. a spawned sidecar).
-- What domains ORION orchestrates next beyond the first five apps (processes, services,
+- What domains ORION orchestrates next beyond the current seven apps (processes, services,
   AI agents, remote hosts).
 - Frontend state management as the app grows (currently plain React state).
 - Rust toolchain pinning and MSRV.
@@ -106,6 +121,9 @@ built yet.
 
 - Package manager: **pnpm**.
 - CLI / headless mode: **not needed** — desktop app + MCP server are enough.
-- MCP transport: **stdio first, Streamable HTTP later**.
+- MCP transport: **Streamable HTTP on `127.0.0.1:19317/mcp`** (implemented); stdio not
+  needed for now.
+- MCP server implementation: **in-process module** `orion-core::mcp` with 16 tools, not an
+  `rmcp` sidecar.
 - First UI deliverable: **App Matrix** home screen — see
   [features/app-matrix.md](features/app-matrix.md).

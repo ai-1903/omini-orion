@@ -1,0 +1,309 @@
+{
+  "generatedAt": "2026-12-31T06:37:46.169Z",
+  "packages": [
+    {
+      "name": "axum",
+      "version": "0.8.9",
+      "ecosystem": "cargo",
+      "license": "MIT",
+      "description": "HTTP routing and request handling library that focuses on ergonomics and modularity",
+      "url": "https://github.com/tokio-rs/axum"
+    },
+    {
+      "name": "dirs",
+      "version": "7.0.0",
+      "ecosystem": "cargo",
+      "license": "MIT OR Apache-2.0",
+      "description": "A tiny low-level library that provides platform-specific standard locations of directories for config, cache and other data on Linux, Windows, macOS and Redox by leveraging the mechanisms defined by the XDG base/user directory specifications on Linux, the Known Folder API on Windows, and the Standard Directory guidelines on macOS.",
+      "url": "https://codeberg.org/dirs/dirs-rs"
+    },
+    {
+      "name": "flate2",
+      "version": "1.2.0",
+      "ecosystem": "cargo",
+      "license": "MIT OR Apache-2.0",
+      "description": "DEFLATE compression and decompression exposed as Read/BufRead/Write streams.\nSupports miniz_oxide and multiple zlib implementations. Supports zlib, gzip,\nand raw deflate streams.\n",
+      "url": "https://github.com/rust-lang/flate2-rs"
+    },
+    {
+      "name": "futures-util",
+      "version": "0.3.34",
+      "ecosystem": "cargo",
+      "license": "MIT OR Apache-2.0",
+      "description": "Common utilities and extension traits for the futures-rs library.\n",
+      "url": "https://github.com/rust-lang/futures-rs"
+    },
+    {
+      "name": "md-5",
+      "version": "0.10.6",
+      "ecosystem": "cargo",
+      "license": "MIT OR Apache-2.0",
+      "description": "MD5 hash function",
+      "url": "https://github.com/RustCrypto/hashes"
+    },
+    {
+      "name": "orion-core",
+      "version": "0.1.0",
+      "ecosystem": "cargo",
+      "license": "MIT",
+      "description": "Core engine for Omini ORION — UI-agnostic runtime and app modules",
+      "url": ""
+    },
+    {
+      "name": "qrcode",
+      "version": "0.15.0",
+      "ecosystem": "cargo",
+      "license": "MIT OR Apache-2.0",
+      "description": "QR code encoder in Rust",
+      "url": "https://github.com/kennytm/qrcode-rust"
+    },
+    {
+      "name": "rcgen",
+      "version": "0.14.12",
+      "ecosystem": "cargo",
+      "license": "MIT OR Apache-2.0",
+      "description": "Rust X.509 certificate generator",
+      "url": "https://github.com/rustls/rcgen"
+    },
+    {
+      "name": "reqwest",
+      "version": "0.13.6",
+      "ecosystem": "cargo",
+      "license": "MIT OR Apache-2.0",
+      "description": "higher level HTTP client library",
+      "url": "https://github.com/seanmonstar/reqwest"
+    },
+    {
+      "name": "rustls",
+      "version": "0.23.49",
+      "ecosystem": "cargo",
+      "license": "Apache-2.0 OR ISC OR MIT",
+      "description": "Rustls is a modern TLS library written in Rust.",
+      "url": "https://github.com/rustls/rustls"
+    },
+    {
+      "name": "serde",
+      "version": "1.0.230",
+      "ecosystem": "cargo",
+      "license": "MIT OR Apache-2.0",
+      "description": "A generic serialization/deserialization framework",
+      "url": "https://github.com/serde-rs/serde"
+    },
+    {
+      "name": "serde_json",
+      "version": "1.0.158",
+      "ecosystem": "cargo",
+      "license": "MIT OR Apache-2.0",
+      "description": "A JSON serialization file format",
+      "url": "https://github.com/serde-rs/json"
+    },
+    {
+      "name": "serde_yaml_ng",
+      "version": "0.10.0",
+      "ecosystem": "cargo",
+      "license": "MIT",
+      "description": "YAML data format for Serde",
+      "url": "https://github.com/acatton/serde-yaml-ng"
+    },
+    {
+      "name": "sha2",
+      "version": "0.10.9",
+      "ecosystem": "cargo",
+      "license": "MIT OR Apache-2.0",
+      "description": "Pure Rust implementation of the SHA-2 hash function family\nincluding SHA-224, SHA-256, SHA-384, and SHA-512.\n",
+      "url": "https://github.com/RustCrypto/hashes"
+    },
+    {
+      "name": "socket2",
+      "version": "0.6.7",
+      "ecosystem": "cargo",
+      "license": "MIT OR Apache-2.0",
+      "description": "Utilities for handling networking sockets with a maximal amount of configuration\npossible intended.\n",
+      "url": "https://github.com/rust-lang/socket2"
+    },
+    {
+      "name": "tar",
+      "version": "0.4.47",
+      "ecosystem": "cargo",
+      "license": "MIT OR Apache-2.0",
+      "description": "A Rust implementation of a TAR file reader and writer. This library does not\ncurrently handle compression, but it is abstract over all I/O readers and\nwriters. Additionally, great lengths are taken to ensure that the entire\ncontents are never required to be entirely resident in memory all at once.\n",
+      "url": "https://github.com/composefs/tar-rs"
+    },
+    {
+      "name": "tauri",
+      "version": "2.13.1",
+      "ecosystem": "cargo",
+      "license": "Apache-2.0 OR MIT",
+      "description": "Make tiny, secure apps for all desktop platforms with Tauri",
+      "url": "https://github.com/tauri-apps/tauri"
+    },
+    {
+      "name": "tauri-build",
+      "version": "2.8.1",
+      "ecosystem": "cargo",
+      "license": "Apache-2.0 OR MIT",
+      "description": "build time code to pair with https://crates.io/crates/tauri",
+      "url": "https://github.com/tauri-apps/tauri"
+    },
+    {
+      "name": "tauri-plugin-autostart",
+      "version": "2.7.0",
+      "ecosystem": "cargo",
+      "license": "Apache-2.0 OR MIT",
+      "description": "Automatically launch your application at startup.",
+      "url": "https://github.com/tauri-apps/plugins-workspace"
+    },
+    {
+      "name": "tauri-plugin-dialog",
+      "version": "2.9.0",
+      "ecosystem": "cargo",
+      "license": "Apache-2.0 OR MIT",
+      "description": "Native system dialogs for opening and saving files along with message dialogs on your Tauri application.",
+      "url": "https://github.com/tauri-apps/plugins-workspace"
+    },
+    {
+      "name": "tauri-plugin-notification",
+      "version": "2.8.1",
+      "ecosystem": "cargo",
+      "license": "Apache-2.0 OR MIT",
+      "description": "Send desktop and mobile notifications on your Tauri application.",
+      "url": "https://github.com/tauri-apps/plugins-workspace"
+    },
+    {
+      "name": "thiserror",
+      "version": "2.0.28",
+      "ecosystem": "cargo",
+      "license": "MIT OR Apache-2.0",
+      "description": "derive(Error)",
+      "url": "https://github.com/dtolnay/thiserror"
+    },
+    {
+      "name": "tiny_http",
+      "version": "0.12.2",
+      "ecosystem": "cargo",
+      "license": "MIT OR Apache-2.0",
+      "description": "Low level HTTP server library",
+      "url": "https://github.com/tiny-http/tiny-http"
+    },
+    {
+      "name": "tokio",
+      "version": "1.55.1",
+      "ecosystem": "cargo",
+      "license": "MIT",
+      "description": "An event-driven, non-blocking I/O platform for writing asynchronous I/O\nbacked applications.\n",
+      "url": "https://github.com/tokio-rs/tokio"
+    },
+    {
+      "name": "tokio-rustls",
+      "version": "0.26.6",
+      "ecosystem": "cargo",
+      "license": "MIT OR Apache-2.0",
+      "description": "Asynchronous TLS/SSL streams for Tokio using Rustls.",
+      "url": "https://github.com/rustls/tokio-rustls"
+    },
+    {
+      "name": "tokio-util",
+      "version": "0.7.20",
+      "ecosystem": "cargo",
+      "license": "MIT",
+      "description": "Additional utilities for working with Tokio.\n",
+      "url": "https://github.com/tokio-rs/tokio"
+    },
+    {
+      "name": "uuid",
+      "version": "1.30.1",
+      "ecosystem": "cargo",
+      "license": "Apache-2.0 OR MIT",
+      "description": "A library to generate and parse UUIDs.",
+      "url": "https://github.com/uuid-rs/uuid"
+    },
+    {
+      "name": "zip",
+      "version": "9.10.1",
+      "ecosystem": "cargo",
+      "license": "MIT",
+      "description": "Library to support the reading and writing of zip files.",
+      "url": "https://github.com/zip-rs/zip2"
+    },
+    {
+      "name": "@fluentui/react-components",
+      "version": "9.75.3",
+      "ecosystem": "npm",
+      "license": "MIT",
+      "description": "Suite package for converged React components",
+      "url": "https://github.com/microsoft/fluentui"
+    },
+    {
+      "name": "@fluentui/react-icons",
+      "version": "2.0.348",
+      "ecosystem": "npm",
+      "license": "MIT",
+      "description": "Fluent System Icons are a collection of familiar, friendly, and modern icons from Microsoft.",
+      "url": "https://github.com/microsoft/fluentui-system-icons"
+    },
+    {
+      "name": "@tauri-apps/api",
+      "version": "2.13.0",
+      "ecosystem": "npm",
+      "license": "Apache-2.0 OR MIT",
+      "description": "Tauri API definitions",
+      "url": "https://github.com/tauri-apps/tauri"
+    },
+    {
+      "name": "@tauri-apps/cli",
+      "version": "2.13.1",
+      "ecosystem": "npm",
+      "license": "Apache-2.0 OR MIT",
+      "description": "Command line interface for building Tauri apps",
+      "url": "https://github.com/tauri-apps/tauri"
+    },
+    {
+      "name": "@tauri-apps/plugin-dialog",
+      "version": "2.9.0",
+      "ecosystem": "npm",
+      "license": "MIT OR Apache-2.0",
+      "description": "",
+      "url": "https://github.com/tauri-apps/plugins-workspace"
+    },
+    {
+      "name": "@vitejs/plugin-react",
+      "version": "6.4.0",
+      "ecosystem": "npm",
+      "license": "MIT",
+      "description": "The default Vite plugin for React projects",
+      "url": "https://github.com/vitejs/vite-plugin-react"
+    },
+    {
+      "name": "react",
+      "version": "19.3.1",
+      "ecosystem": "npm",
+      "license": "MIT",
+      "description": "React is a JavaScript library for building user interfaces.",
+      "url": "https://github.com/react/react"
+    },
+    {
+      "name": "react-dom",
+      "version": "19.3.1",
+      "ecosystem": "npm",
+      "license": "MIT",
+      "description": "React package for working with the DOM.",
+      "url": "https://github.com/react/react"
+    },
+    {
+      "name": "typescript",
+      "version": "7.1.2",
+      "ecosystem": "npm",
+      "license": "Apache-2.0",
+      "description": "TypeScript is a language for application scale JavaScript development",
+      "url": "https://github.com/microsoft/TypeScript"
+    },
+    {
+      "name": "vite",
+      "version": "8.4.6",
+      "ecosystem": "npm",
+      "license": "MIT",
+      "description": "Native-ESM powered web dev build tool",
+      "url": "https://github.com/vitejs/vite"
+    }
+  ]
+}

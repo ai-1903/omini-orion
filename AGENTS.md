@@ -26,6 +26,7 @@ full document — details live in [`docs/`](docs/README.md).
 ├── AGENTS.md          # This index (for agents)
 ├── CLAUDE.md          # Claude Code entry point, points here
 ├── package.json       # Frontend deps/scripts (pnpm)
+├── scripts/           # generate-licenses.mjs → src/assets/licenses.json
 ├── src/               # React + TypeScript UI (App Matrix home screen)
 ├── src-tauri/         # Tauri shell: commands, capabilities, config
 ├── crates/orion-core/ # Rust core engine (UI-agnostic modules)
@@ -41,8 +42,8 @@ full document — details live in [`docs/`](docs/README.md).
 
 ## Status
 
-First MVP complete — see [docs/mvp.md](docs/mvp.md). Not yet built: the MCP server and
-installable bundles.
+First MVP complete **with the MCP Streamable HTTP server** (`127.0.0.1:19317/mcp`, 16
+tools) — see [docs/mvp.md](docs/mvp.md). Not yet built: installable bundles.
 
 ## Rules of thumb
 

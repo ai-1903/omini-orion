@@ -1,5 +1,7 @@
 //! Thin Tauri adapter: every command here delegates to `orion-core`.
 
+mod settings;
+
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -7,15 +9,21 @@ use orion_core::checksum::ChecksumResult;
 use orion_core::localsend::{
     self, OminiNetPeer, OminiNetSendResult, OminiNetStatus, TransferProgress,
 };
+use orion_core::mcp::McpStatus;
 use orion_core::pack::PackMode;
+use orion_core::qrcode::QrOptions;
 use orion_core::textconf::DocFormat;
 use orion_core::transfer::TransferInfo;
 use orion_core::unzip::{FilenameSliceRule, UnzipOutcome, UnzipScanResult};
-use orion_core::{OrionError, Result, checksum, pack, qrcode, textconf, transfer, unzip};
+use orion_core::{OrionError, Result, checksum, mcp, pack, qrcode, textconf, transfer, unzip};
+use settings::AppSettings;
 use serde::Serialize;
-use tauri::menu::{Menu, MenuItem};
+use tauri::menu::{MenuBuilder, MenuItemBuilder};
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+use tauri::menu::{PredefinedMenuItem, SubmenuBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
+use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_notification::NotificationExt;
 
 /// Run a blocking core-engine task off the UI thread.
@@ -131,6 +139,70 @@ fn qrcode_svg(text: String, size: Option<u32>) -> Result<String> {
 }
 
 #[tauri::command]
+fn qrcode_generate(options: QrOptions) -> Result<String> {
+    qrcode::generate_custom_svg(&options)
+}
+
+#[tauri::command]
+fn mcp_status() -> McpStatus {
+    mcp::status()
+}
+
+#[tauri::command]
+async fn mcp_start(port: Option<u16>) -> Result<McpStatus> {
+    mcp::start(port).await
+}
+
+#[tauri::command]
+async fn mcp_stop() {
+    mcp::stop().await
+}
+
+#[tauri::command]
+fn settings_get(app: AppHandle) -> Result<AppSettings> {
+    Ok(settings::load(&app))
+}
+
+#[tauri::command]
+fn settings_update(app: AppHandle, settings: AppSettings) -> Result<AppSettings> {
+    settings::save(&app, &settings)?;
+    settings::set_hide_dock_in_background(settings.hide_dock_in_background);
+
+    // Sync OS autostart. Failures (e.g. sandboxed or dev environments) are ignored so
+    // that saving the settings itself never fails.
+    let autolaunch = app.autolaunch();
+    if settings.auto_start_silent {
+        let _ = autolaunch.enable();
+    } else {
+        let _ = autolaunch.disable();
+    }
+
+    // Apply the Dock visibility change immediately if the window is hidden.
+    #[cfg(target_os = "macos")]
+    {
+        let hidden = app
+            .get_webview_window("main")
+            .map(|window| !window.is_visible().unwrap_or(false))
+            .unwrap_or(true);
+        if hidden {
+            let policy = if settings.hide_dock_in_background {
+                tauri::ActivationPolicy::Accessory
+            } else {
+                tauri::ActivationPolicy::Regular
+            };
+            let _ = app.set_activation_policy(policy);
+        }
+    }
+
+    Ok(settings)
+}
+
+#[tauri::command]
+fn app_version() -> String {
+    env!("CARGO_PKG_VERSION").to_string()
+}
+
+#[tauri::command]
 fn transfer_start(directory: String, port: Option<u16>) -> Result<TransferInfo> {
     transfer::start(&PathBuf::from(directory), port)
 }
@@ -190,6 +262,9 @@ async fn omininet_respond_incoming(session_id: String, accept: bool) -> Result<(
 
 /// Shows, unminimizes, and focuses the main window.
 fn show_main_window(app: &AppHandle) {
+    // Bring the app back into the Dock and foreground before showing the window.
+    #[cfg(target_os = "macos")]
+    let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
         let _ = window.unminimize();
@@ -217,20 +292,38 @@ fn format_bytes(bytes: u64) -> String {
 }
 
 fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
-    let show_item = MenuItem::with_id(app, "show", "打开 Omini ORION", true, None::<&str>)?;
-    let quit_item = MenuItem::with_id(app, "quit", "退出 Omini ORION", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&show_item, &quit_item])?;
+    let open_item = MenuItemBuilder::with_id("tray_open", "Omini ORION")
+        .build(app)?;
+    let settings_item = MenuItemBuilder::with_id("tray_settings", "设置").build(app)?;
+    let about_item = MenuItemBuilder::with_id("tray_about", "关于").build(app)?;
+    let quit_item = MenuItemBuilder::with_id("tray_quit", "退出").build(app)?;
+    let menu = MenuBuilder::new(app)
+        .item(&open_item)
+        .item(&settings_item)
+        .item(&about_item)
+        .separator()
+        .item(&quit_item)
+        .build()?;
 
     let mut builder = TrayIconBuilder::new()
         .menu(&menu)
         .tooltip("Omini ORION")
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
-            "show" => show_main_window(app),
-            "quit" => {
+            "tray_open" => show_main_window(app),
+            "tray_settings" => {
+                show_main_window(app);
+                let _ = app.emit("navigate-settings", "general");
+            }
+            "tray_about" => {
+                show_main_window(app);
+                let _ = app.emit("navigate-settings", "about");
+            }
+            "tray_quit" => {
                 let handle = app.clone();
                 tauri::async_runtime::spawn(async move {
                     localsend::stop().await;
+                    mcp::stop().await;
                     transfer::stop();
                     handle.exit(0);
                 });
@@ -251,6 +344,79 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
         builder = builder.icon(icon);
     }
     builder.build(app)?;
+    Ok(())
+}
+
+/// Builds and attaches the native OS application menu bar (macOS menu bar / Linux
+/// global menu). Windows uses the tray menu only, so no menu bar is attached there.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn setup_app_menu(app: &tauri::App) -> tauri::Result<()> {
+    #[cfg(target_os = "macos")]
+    let menu = {
+        let app_submenu = SubmenuBuilder::new(app, "Omini ORION")
+            .item(
+                &MenuItemBuilder::with_id("menu_about", "关于 Omini ORION").build(app)?,
+            )
+            .separator()
+            .item(
+                &MenuItemBuilder::with_id("menu_settings", "设置…")
+                    .accelerator("CmdOrCtrl+,")
+                    .build(app)?,
+            )
+            .separator()
+            .item(&PredefinedMenuItem::hide(app, None)?)
+            .item(&PredefinedMenuItem::hide_others(app, None)?)
+            .item(&PredefinedMenuItem::show_all(app, None)?)
+            .separator()
+            .item(&PredefinedMenuItem::quit(app, None)?)
+            .build()?;
+
+        let edit_submenu = SubmenuBuilder::new(app, "编辑")
+            .item(&PredefinedMenuItem::undo(app, None)?)
+            .item(&PredefinedMenuItem::redo(app, None)?)
+            .separator()
+            .item(&PredefinedMenuItem::cut(app, None)?)
+            .item(&PredefinedMenuItem::copy(app, None)?)
+            .item(&PredefinedMenuItem::paste(app, None)?)
+            .item(&PredefinedMenuItem::select_all(app, None)?)
+            .build()?;
+
+        MenuBuilder::new(app)
+            .item(&app_submenu)
+            .item(&edit_submenu)
+            .build()?
+    };
+
+    #[cfg(target_os = "linux")]
+    let menu = {
+        let file_submenu = SubmenuBuilder::new(app, "文件")
+            .item(
+                &MenuItemBuilder::with_id("menu_settings", "设置…")
+                    .accelerator("CmdOrCtrl+,")
+                    .build(app)?,
+            )
+            .item(
+                &MenuItemBuilder::with_id("menu_about", "关于 Omini ORION").build(app)?,
+            )
+            .separator()
+            .item(&PredefinedMenuItem::quit(app, None)?)
+            .build()?;
+
+        MenuBuilder::new(app).item(&file_submenu).build()?
+    };
+
+    app.set_menu(menu)?;
+    app.on_menu_event(|app, event| match event.id.as_ref() {
+        "menu_settings" => {
+            show_main_window(app);
+            let _ = app.emit("navigate-settings", "general");
+        }
+        "menu_about" => {
+            show_main_window(app);
+            let _ = app.emit("navigate-settings", "about");
+        }
+        _ => {}
+    });
     Ok(())
 }
 
@@ -289,24 +455,65 @@ fn setup_incoming_handler(app_handle: AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec!["--silent"]),
+        ))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             setup_tray(app)?;
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            setup_app_menu(app)?;
+
+            let handle = app.handle().clone();
+            let stored_settings = settings::load(&handle);
+            settings::set_hide_dock_in_background(stored_settings.hide_dock_in_background);
 
             // Closing the window keeps Omini ORION running in the system tray.
             if let Some(window) = app.get_webview_window("main") {
                 let window_for_event = window.clone();
+                let app_handle = app.handle().clone();
                 window.on_window_event(move |event| {
                     if let WindowEvent::CloseRequested { api, .. } = event {
                         api.prevent_close();
                         let _ = window_for_event.hide();
+                        // Hide from the Dock so the app lives purely in the menu bar.
+                        #[cfg(target_os = "macos")]
+                        if settings::hide_dock_in_background() {
+                            let _ = app_handle.set_activation_policy(tauri::ActivationPolicy::Accessory);
+                        }
+                        #[cfg(not(target_os = "macos"))]
+                        let _ = &app_handle;
                     }
                 });
             }
 
-            setup_progress_handler(app.handle().clone());
-            setup_incoming_handler(app.handle().clone());
+            // Launched at login (or otherwise) with `--silent`: start hidden in the tray.
+            let launched_silently = std::env::args().any(|arg| arg == "--silent");
+            if launched_silently {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.hide();
+                }
+                #[cfg(target_os = "macos")]
+                if settings::hide_dock_in_background() {
+                    let _ = app.handle().set_activation_policy(tauri::ActivationPolicy::Accessory);
+                }
+            }
+
+            if stored_settings.auto_start_omininet {
+                tauri::async_runtime::spawn(async move {
+                    let _ = localsend::start(None, None, None).await;
+                });
+            }
+            if stored_settings.auto_start_mcp {
+                tauri::async_runtime::spawn(async move {
+                    let _ = mcp::start(None).await;
+                });
+            }
+
+            setup_progress_handler(handle.clone());
+            setup_incoming_handler(handle);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -320,6 +527,13 @@ pub fn run() {
             textconf_validate,
             textconf_convert,
             qrcode_svg,
+            qrcode_generate,
+            mcp_status,
+            mcp_start,
+            mcp_stop,
+            settings_get,
+            settings_update,
+            app_version,
             transfer_start,
             transfer_status,
             transfer_stop,

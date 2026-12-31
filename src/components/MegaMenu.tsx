@@ -15,6 +15,7 @@ import {
 import {
   ArrowRight16Regular,
   Dismiss20Regular,
+  Settings20Regular,
   Home20Regular,
   Sparkle24Regular,
 } from "@fluentui/react-icons";
@@ -27,6 +28,7 @@ export interface MegaMenuProps {
   openMenu: TopMenuId | null;
   activeApp: AppId | null;
   onSelectApp: (id: AppId) => void;
+  onSettings: () => void;
   onGoHome: () => void;
   onClose: () => void;
 }
@@ -223,6 +225,7 @@ export default function MegaMenu({
   openMenu,
   activeApp,
   onSelectApp,
+  onSettings,
   onGoHome,
   onClose,
 }: MegaMenuProps) {
@@ -276,6 +279,11 @@ export default function MegaMenu({
                 </Caption1>
               </div>
               <div className={styles.headerActions}>
+                {renderedMenu === "omini" && (
+                  <Button appearance="subtle" size="small" icon={<Settings20Regular />} onClick={onSettings}>
+                    设置
+                  </Button>
+                )}
                 <Button
                   appearance="subtle"
                   size="small"

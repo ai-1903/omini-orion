@@ -77,11 +77,19 @@ export const APPS: AppDef[] = [
   {
     id: "qrcode",
     name: "二维码",
-    subtitle: "从文本或链接生成 SVG 二维码",
-    description: "从文本或链接生成 SVG 二维码",
+    subtitle: "为文本、网址或 WiFi 生成二维码",
+    description: "自定义二维码样式，导出 SVG 或 PNG",
     category: "tools",
     icon: "qrcode",
-    tag: "SVG",
+    tag: "二维码",
+  },
+  {
+    id: "mcp-server",
+    name: "MCP 服务器",
+    subtitle: "向 AI 客户端开放全部工具能力",
+    description: "管理本地 MCP 服务，复制连接配置并查看可用工具",
+    category: "intelligence",
+    icon: "mcp",
   },
   {
     id: "file-transfer",

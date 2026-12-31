@@ -18,6 +18,7 @@
 | `pnpm tauri build` | Build installable bundles (MSI/NSIS, dmg, deb/rpm/AppImage) |
 | `cargo test -p orion-core` | Run core engine unit tests |
 | `cargo check -p omini-orion` | Type-check the Tauri shell |
+| `node scripts/generate-licenses.mjs` | Regenerate `src/assets/licenses.json` (npm + cargo packages) |
 
 ## Where things live
 
@@ -27,13 +28,20 @@ src/                  React + TypeScript UI (App Matrix home screen in src/App.t
 src/apps/AppIcon.tsx  Maps each app to a Fluent icon (@fluentui/react-icons)
 src/apps/catalog.ts   App Matrix catalog — add new apps here
 src/apps/<id>/        Each app's panel component
+src/apps/mcp/McpPanel.tsx        MCP Server panel (Intelligence category)
 src/apps/file-transfer/OminiNetPanel.tsx  Omini Net (LocalSend v2) tab of File Transport
 src/apps/batch-unzip/FilenameWorkbench.tsx  Interactive {filename} rule builder (scan tokens)
+src/components/WelcomeScreen.tsx  First-launch / version-update welcome screen
+src/components/SettingsPage.tsx   Split Settings & About page (general | about)
 src/components/IncomingTransferBanner.tsx  Global Omini Net receive confirmation banner
 src/components/PathPickerField.tsx  Input + browse button for output/destination paths
 src/components/DropZone.tsx         Drag-and-drop source file/folder picker
-src-tauri/            Tauri shell: commands in src/lib.rs, config in tauri.conf.json
-crates/orion-core/    Core engine modules (brand, checksum, error, localsend, pack,
+src/lib/settings.ts               useSettings() hook over settings_get/settings_update
+src/assets/licenses.json          Third-party licenses (About tab), regenerated below
+scripts/generate-licenses.mjs     Regenerates src/assets/licenses.json from npm + cargo
+src-tauri/            Tauri shell: commands in src/lib.rs, settings in src/settings.rs,
+                      config in tauri.conf.json, icons regenerated from the official set
+crates/orion-core/    Core engine modules (brand, checksum, error, localsend, mcp, pack,
                       qrcode, textconf, transfer, unzip)
 docs/                 Project documentation
 ```

@@ -111,17 +111,8 @@ export default function BatchUnzipPanel() {
             manualPlaceholder="输入压缩包所在文件夹的路径"
           />
         </div>
-        <Button onClick={scanDir} disabled={busy || scanning || (desktop && !dir.trim())}>
-          {scanning ? "正在扫描…" : desktop ? "智能扫描" : "加载示例文件名"}
-        </Button>
       </div>
-      <RevealPresence visible={!!scan} unmountOnExit>
-        <div>
-          {scan && <FilenameWorkbench key={revision.current} scan={scan} rules={rules} onChange={setRules}
-            template={template} start={start} onInsert={() => setTemplate(value => value + "{filename}")} />}
-        </div>
-      </RevealPresence>
-      <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
         <Field
           label="密码模板"
           hint={"{num} 代表数字，{filename} 代表从文件名中提取的内容"}
@@ -135,7 +126,16 @@ export default function BatchUnzipPanel() {
         </Field>
         {numberField("起始数字", start, setStart)}
         {numberField("结束数字", end, setEnd)}
+        <Button style={{ marginTop: 26 }} onClick={scanDir} disabled={busy || scanning || (desktop && !dir.trim())}>
+          {scanning ? "正在扫描…" : "智能扫描"}
+        </Button>
       </div>
+      <RevealPresence visible={!!scan} unmountOnExit>
+        <div>
+          {scan && <FilenameWorkbench key={revision.current} scan={scan} rules={rules} onChange={setRules}
+            template={template} start={start} onInsert={() => setTemplate(value => value + "{filename}")} />}
+        </div>
+      </RevealPresence>
       <PathPickerField label="解压到目录" mode="folder" value={outRoot} onChange={setOutRoot}
         placeholder="留空则解压到压缩包所在目录" disabled={busy} />
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

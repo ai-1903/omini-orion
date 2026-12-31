@@ -7,6 +7,7 @@ pub mod brand;
 pub mod checksum;
 pub mod error;
 pub mod localsend;
+pub mod mcp;
 pub mod pack;
 pub mod qrcode;
 pub mod textconf;

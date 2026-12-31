@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import {
   Badge,
   Button,
@@ -15,17 +15,23 @@ import type { AppId, TopMenuId } from "./apps/types";
 import AppIcon from "./apps/AppIcon";
 import { useOminiNet } from "./lib/ominiNet";
 import IncomingTransferBanner from "./components/IncomingTransferBanner";
-import FileTransferPanel from "./apps/file-transfer/FileTransferPanel";
-import QuickPackPanel from "./apps/quick-pack/QuickPackPanel";
-import BatchUnzipPanel from "./apps/batch-unzip/BatchUnzipPanel";
-import FileChecksumPanel from "./apps/file-checksum/FileChecksumPanel";
-import JsonYamlPanel from "./apps/json-yaml/JsonYamlPanel";
-import QrCodePanel from "./apps/qrcode/QrCodePanel";
+import { listen } from "@tauri-apps/api/event";
+import WelcomeScreen from "./components/WelcomeScreen";
+import { useSettings } from "./lib/settings";
 import TopNavBar from "./components/TopNavBar";
 import MegaMenu from "./components/MegaMenu";
-import HomePage from "./components/HomePage";
 import { PageEnter } from "./components/Motion";
 import { call, isTauri } from "./lib/ipc";
+
+const FileTransferPanel = lazy(() => import("./apps/file-transfer/FileTransferPanel"));
+const QuickPackPanel = lazy(() => import("./apps/quick-pack/QuickPackPanel"));
+const BatchUnzipPanel = lazy(() => import("./apps/batch-unzip/BatchUnzipPanel"));
+const FileChecksumPanel = lazy(() => import("./apps/file-checksum/FileChecksumPanel"));
+const JsonYamlPanel = lazy(() => import("./apps/json-yaml/JsonYamlPanel"));
+const QrCodePanel = lazy(() => import("./apps/qrcode/QrCodePanel"));
+const McpPanel = lazy(() => import("./apps/mcp/McpPanel"));
+const SettingsPage = lazy(() => import("./components/SettingsPage"));
+const HomePage = lazy(() => import("./components/HomePage"));
 
 interface TransferStatus {
   url: string;
@@ -94,6 +100,8 @@ function Panel({ id }: { id: AppId }) {
       return <FileChecksumPanel />;
     case "json-yaml":
       return <JsonYamlPanel />;
+    case "mcp-server":
+      return <McpPanel />;
     case "qrcode":
       return <QrCodePanel />;
   }
@@ -105,6 +113,10 @@ export default function App() {
   const [openMenu, setOpenMenu] = useState<TopMenuId | null>(null);
   const [activeTransferUrl, setActiveTransferUrl] = useState<string | null>(null);
 
+  const preferences = useSettings();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<"general" | "about">("general");
+  const [welcomeOverride, setWelcomeOverride] = useState<boolean>();
   const service = useOminiNet();
   const alias = service.status?.running ? service.status.broadcast_alias : null;
   const transferSummary = [alias, activeTransferUrl].filter(Boolean).join(" · ") || null;
@@ -128,13 +140,44 @@ export default function App() {
   }
 
   function handleSelectApp(id: AppId) {
+    setSettingsOpen(false);
     setActive(id);
     setOpenMenu(null);
   }
 
   function handleGoHome() {
+    setSettingsOpen(false);
     setActive(null);
     setOpenMenu(null);
+  }
+
+  const openSettings = useCallback((section: "general" | "about") => {
+    setSettingsTab(section);
+    setActive(null);
+    setOpenMenu(null);
+    setSettingsOpen(true);
+  }, []);
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    const subscription = listen<string>("navigate-settings", (event) => {
+      openSettings(event.payload === "about" ? "about" : "general");
+      setWelcomeOverride(false);
+    });
+    return () => { void subscription.then((unlisten) => unlisten()); };
+  }, [openSettings]);
+
+  const { data, saving, error, save } = preferences;
+  if (!data) {
+    return error ? <Button onClick={preferences.retry}>{error}</Button> : null;
+  }
+  if (welcomeOverride ?? (data.version !== data.settings.lastSeenVersion)) {
+    return <WelcomeScreen saving={saving} error={error} onStart={async () => {
+      if (await save({ lastSeenVersion: data.version })) {
+        setWelcomeOverride(false);
+        handleGoHome();
+      }
+    }} />;
   }
 
   return (
@@ -144,6 +187,7 @@ export default function App() {
         activeApp={active}
         transferSummary={transferSummary}
         onToggleMenu={handleToggleMenu}
+        onSettings={() => openSettings("general")}
         onGoHome={handleGoHome}
         onSelectApp={handleSelectApp}
       />
@@ -154,58 +198,71 @@ export default function App() {
         openMenu={openMenu}
         activeApp={active}
         onSelectApp={handleSelectApp}
+        onSettings={() => openSettings("general")}
         onGoHome={handleGoHome}
         onClose={() => setOpenMenu(null)}
       />
 
-      {app ? (
-        <PageEnter key={app.id}>
-          <main className={styles.appWorkspace}>
-            <div className={styles.appHeaderRow}>
-              <div className={styles.appIdentity}>
-                <div className={styles.appIconCard}>
-                  <AppIcon name={app.icon} size={22} />
-                </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <Title2>{app.name}</Title2>
-                    {appCategory && (
-                      <Badge appearance="tint" color="brand" size="small">
-                        {appCategory}
-                      </Badge>
-                    )}
+      <Suspense fallback={<Caption1>正在加载…</Caption1>}>
+        {settingsOpen ? (
+          <PageEnter>
+            <main className={styles.appWorkspace}>
+              <div className={styles.appHeaderRow}>
+                <Title2>设置</Title2>
+                <Button appearance="subtle" icon={<ArrowLeft20Regular />} onClick={handleGoHome}>返回工作台</Button>
+              </div>
+              <SettingsPage section={settingsTab} onSectionChange={setSettingsTab} {...data} saving={saving} error={error} save={save} onReplay={() => setWelcomeOverride(true)} />
+            </main>
+          </PageEnter>
+        ) : app ? (
+          <PageEnter key={app.id}>
+            <main className={styles.appWorkspace}>
+              <div className={styles.appHeaderRow}>
+                <div className={styles.appIdentity}>
+                  <div className={styles.appIconCard}>
+                    <AppIcon name={app.icon} size={22} />
                   </div>
-                  <Caption1 style={{ color: tokens.colorNeutralForeground3 }}>
-                    {app.description}
-                  </Caption1>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <Title2>{app.name}</Title2>
+                      {appCategory && (
+                        <Badge appearance="tint" color="brand" size="small">
+                          {appCategory}
+                        </Badge>
+                      )}
+                    </div>
+                    <Caption1 style={{ color: tokens.colorNeutralForeground3 }}>
+                      {app.description}
+                    </Caption1>
+                  </div>
                 </div>
+
+                <Button
+                  appearance="subtle"
+                  icon={<ArrowLeft20Regular />}
+                  onClick={handleGoHome}
+                >
+                  返回工作台
+                </Button>
               </div>
 
-              <Button
-                appearance="subtle"
-                icon={<ArrowLeft20Regular />}
-                onClick={handleGoHome}
-              >
-                返回工作台
-              </Button>
-            </div>
-
-            <Card appearance="outline" className={styles.panelCard}>
-              {app.id === "file-transfer" ? (
-                <FileTransferPanel service={service} onUrl={setActiveTransferUrl} />
-              ) : (
-                <Panel id={app.id} />
-              )}
-            </Card>
-          </main>
-        </PageEnter>
-      ) : (
-        <HomePage
-          transferSummary={transferSummary}
-          onSelectApp={handleSelectApp}
-          onOpenMenu={setOpenMenu}
-        />
-      )}
+              <Card appearance="outline" className={styles.panelCard} style={app.id === "qrcode" ? { overflow: "visible" } : undefined}>
+                {app.id === "file-transfer" ? (
+                  <FileTransferPanel service={service} onUrl={setActiveTransferUrl} />
+                ) : (
+                  <Panel id={app.id} />
+                )}
+              </Card>
+            </main>
+          </PageEnter>
+        ) : (
+          <HomePage
+            transferSummary={transferSummary}
+            onSelectApp={handleSelectApp}
+            onOpenMenu={setOpenMenu}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

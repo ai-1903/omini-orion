@@ -1,0 +1,66 @@
+//! Persisted application settings (stored as JSON in the app config directory).
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use orion_core::{OrionError, Result};
+use serde::{Deserialize, Serialize};
+use tauri::Manager;
+
+/// User preferences persisted in `app_config_dir()/settings.json`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppSettings {
+    #[serde(default)]
+    pub auto_start_silent: bool,
+    #[serde(default)]
+    pub hide_dock_in_background: bool,
+    #[serde(default)]
+    pub auto_start_omininet: bool,
+    #[serde(default)]
+    pub auto_start_mcp: bool,
+    #[serde(default)]
+    pub last_seen_version: String,
+}
+
+/// In-memory copy of `hide_dock_in_background`, read by window lifecycle handlers.
+static HIDE_DOCK_IN_BACKGROUND: AtomicBool = AtomicBool::new(false);
+
+pub fn hide_dock_in_background() -> bool {
+    HIDE_DOCK_IN_BACKGROUND.load(Ordering::Relaxed)
+}
+
+pub fn set_hide_dock_in_background(value: bool) {
+    HIDE_DOCK_IN_BACKGROUND.store(value, Ordering::Relaxed);
+}
+
+fn settings_path(app: &tauri::AppHandle) -> Result<PathBuf> {
+    let dir = app
+        .path()
+        .app_config_dir()
+        .map_err(|err| OrionError::Other(format!("cannot resolve config directory: {err}")))?;
+    Ok(dir.join("settings.json"))
+}
+
+/// Load settings from disk; a missing or malformed file falls back to defaults.
+pub fn load(app: &tauri::AppHandle) -> AppSettings {
+    let Ok(path) = settings_path(app) else {
+        return AppSettings::default();
+    };
+    match std::fs::read_to_string(&path) {
+        Ok(text) => serde_json::from_str(&text).unwrap_or_default(),
+        Err(_) => AppSettings::default(),
+    }
+}
+
+/// Persist settings to disk, creating the config directory if needed.
+pub fn save(app: &tauri::AppHandle, settings: &AppSettings) -> Result<()> {
+    let path = settings_path(app)?;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let json = serde_json::to_string_pretty(settings)
+        .map_err(|err| OrionError::Other(format!("cannot serialize settings: {err}")))?;
+    std::fs::write(&path, json)?;
+    Ok(())
+}

@@ -1,14 +1,19 @@
 # App Matrix & Workspace Shell
 
-Status: **UI shell refreshed + Omini Net added (2026-12-31)** — OA welcome home page,
-Azure-style top menu bar with animated mega menus, `DropZone` + `PathPickerField` inputs,
-live Omini Net transfer progress, Quick Pack tar options, and Batch Unzip filename
-workbench. All nine core modules are implemented in `orion-core` (34 unit tests, 20 Tauri
-commands); only the MCP tools are pending. See [../mvp.md](../mvp.md).
+Status: **UI shell refreshed + Omini Net + MCP server added (2026-12-31)** — first-launch /
+version-update Welcome screen, Azure-style top menu bar with animated mega menus, split
+Settings & About page, `DropZone` + `PathPickerField` inputs, live Omini Net transfer
+progress, Quick Pack tar options, Batch Unzip filename workbench, QR Studio styling, and
+the local MCP Streamable HTTP server. All ten core modules are implemented in
+`orion-core` (44 unit tests, 27 Tauri commands, 7 apps, 16 MCP tools). See
+[../mvp.md](../mvp.md).
 
 ## Workspace Layout
 
-1. **Azure-style Top Menu Bar (`src/components/TopNavBar.tsx`):**
+1. **Welcome screen (`src/components/WelcomeScreen.tsx`):** shown on first launch or after
+   a version update (app version ≠ `lastSeenVersion` in settings); records the seen
+   version and leads into the workspace.
+2. **Azure-style Top Menu Bar (`src/components/TopNavBar.tsx`):**
    A persistent Microsoft Blue branded top bar. Left to right, exactly:
    - **9-dot Omini Menu** (`GridDots24Filled`): opens the full-catalog overview mega menu.
    - **Brand lockup:** the custom Omini SVG wordmark (`src/assets/logo.svg`) followed by
@@ -19,26 +24,34 @@ commands); only the MCP tools are pending. See [../mvp.md](../mvp.md).
    On the right: a live File Transport pill while a transfer is running and a Home
    (工作台) button while an app is open. The bar is responsive — nav icons, the divider,
    and the brand title hide at narrower window widths.
-2. **Animated Mega Menu (`src/components/MegaMenu.tsx`):**
+3. **Animated Mega Menu (`src/components/MegaMenu.tsx`):**
    Clicking any top menu item smoothly reveals a full-width Fluent 2 mega-menu panel with
    backdrop scrim, keyboard (`Esc`) dismissal, and staggered entrance animations for each
    capability tile. While the panel is exiting, the last-opened menu stays rendered
    (internal `renderedMenu` state) so the content does not flicker away mid-animation —
    switching menus never flashes an empty panel either.
-3. **OA-style Welcome Home (`src/components/HomePage.tsx`):**
+4. **OA-style Welcome Home (`src/components/HomePage.tsx`):**
    The first screen welcomes the user with a time-aware greeting, workspace status cards
    (live File Transport service indicator, ready module count, domain overview), and a
    categorized quick-launch app matrix.
-4. **Unified DropZone (`src/components/DropZone.tsx`):**
+5. **Unified DropZone (`src/components/DropZone.tsx`):**
    Path inputs for archive **sources** support drag-and-drop, click-to-select (native
    dialog when running in Tauri, HTML file input fallback in browser preview), and manual
    path entry.
-5. **PathPickerField (`src/components/PathPickerField.tsx`):**
+6. **PathPickerField (`src/components/PathPickerField.tsx`):**
    Composite input + browse button for **output / destination** paths — Quick Pack's
    output archive (`save` mode), Batch Unzip's extraction directory (`folder` mode), and
    Omini Net's receive directory. Opens native pickers via `tauri-plugin-dialog` in Tauri
    and falls back to manual entry in browser preview; `DropZone` remains the choice for
    drag-and-drop inputs.
+7. **Settings & About (`src/components/SettingsPage.tsx`):**
+   Left-right split page opened from the native menus/tray (`设置` / `设置…` `⌘,`).
+   General side: silent autostart (`tauri-plugin-autostart`), macOS background hide-Dock
+   (`ActivationPolicy::Accessory`), auto-start Omini Net, auto-start MCP. About side:
+   version info and the third-party license list from `src/assets/licenses.json`
+   (auto-maintained by `scripts/generate-licenses.mjs`). Preferences persist through
+   `settings_get` / `settings_update` into `src-tauri/src/settings.rs`
+   (`settings.json` in the app config directory).
 
 Every app in the matrix follows the same four-layer pattern:
 
@@ -53,13 +66,13 @@ Every app in the matrix follows the same four-layer pattern:
 
 | Category | App | id | What it does | Core module | Status |
 | --- | --- | --- | --- | --- | --- |
-| File | Quick Pack | `quick-pack` | Pack files/folders into a `.tar` (no compression) or `.tar.gz` archive with a gzip compression level (core 0–9, panel slider 1–9 with quick/standard/extreme presets) and a percentage-only `pack-progress` bar | `pack` | UI + core implemented; MCP pending |
-| File | Batch Unzip | `batch-unzip` | Unzip archives in batch from a password template: numeric `XXX{num}` over a range and/or `{filename}` slices built interactively in `src/apps/batch-unzip/FilenameWorkbench.tsx` from a smart scan (`unzip_scan_dir`) of the archive file names | `unzip` | UI + core implemented; MCP pending |
-| File | File Checksum | `file-checksum` | Drag/select a file to compute MD5 & SHA-256 and live-compare against an expected hash | `checksum` | UI + core implemented; MCP pending |
-| Edit | JSON / YAML | `json-yaml` | View, edit, format, validate, and convert JSON and YAML | `textconf` | UI + core implemented; MCP pending |
-| Tools | QR Code | `qrcode` | Generate SVG QR codes from text or URLs | `qrcode` | UI + core implemented; MCP pending |
-| Network | File Transport | `file-transfer` | Two tabs: **Omini Net** peer-to-peer transfer (LocalSend v2 discovery + HTTPS send/receive, live progress/speed card, incoming receives confirmed by the global `IncomingTransferBanner`, panel in `src/apps/file-transfer/OminiNetPanel.tsx`) and **HTTP Web Share** folder sharing with a QR link | `transfer`, `localsend` | UI + core implemented; MCP pending |
-| Intelligence | *(Coming soon)* | — | MCP server status, AI tool orchestration, and automated workflows | — | Planned |
+| File | Quick Pack | `quick-pack` | Pack files/folders into a `.tar` (no compression) or `.tar.gz` archive with a gzip compression level (core 0–9, panel slider 1–9 with quick/standard/extreme presets) and a percentage-only `pack-progress` bar | `pack` | UI + core + MCP |
+| File | Batch Unzip | `batch-unzip` | Unzip archives in batch from a password template: numeric `XXX{num}` over a range and/or `{filename}` slices built interactively in `src/apps/batch-unzip/FilenameWorkbench.tsx` from a smart scan (`unzip_scan_dir`) of the archive file names | `unzip` | UI + core + MCP |
+| File | File Checksum | `file-checksum` | Drag/select a file to compute MD5 & SHA-256 and live-compare against an expected hash | `checksum` | UI + core + MCP |
+| Edit | JSON / YAML | `json-yaml` | View, edit, format, validate, and convert JSON and YAML | `textconf` | UI + core + MCP |
+| Tools | QR Code | `qrcode` | **QR Studio** — text, URL, and WiFi (`WIFI:...`) payloads; solid / vertical-gradient / image-mask foreground; background color or transparent; dot shapes (square/rounded/dot/diamond) and eye shapes (square/rounded/circle) with independent eye color; quiet-zone margin; L/M/Q/H error correction; SVG and PNG export | `qrcode` | UI + core + MCP (`qrcode_generate`) |
+| Network | File Transport | `file-transfer` | Two tabs: **Omini Net** peer-to-peer transfer (LocalSend v2 discovery + HTTPS send/receive, live progress/speed card, incoming receives confirmed by the global `IncomingTransferBanner`, panel in `src/apps/file-transfer/OminiNetPanel.tsx`) and **HTTP Web Share** folder sharing with a QR link | `transfer`, `localsend` | UI + core + MCP |
+| Intelligence | MCP Server | `mcp-server` | Manage the local MCP Streamable HTTP server on `127.0.0.1:19317/mcp`: start/stop, copy the connection config, and browse the 16 exposed tools (`src/apps/mcp/McpPanel.tsx`) | `mcp` | UI + core implemented (self-managed via `mcp_*` Tauri commands) |
 
 ### Omini Net broadcast convention
 
@@ -104,6 +117,50 @@ Chinese page styled after the Fluent 2 shell: a 9-dot waffle + Omini SVG brand l
 `保存全部` (a `GET /download-all` endpoint that zips the shared folder), a `帮助` view with
 FAQ entries, and a `Powered by Omini Net` footer link whose text and URL come from the
 single-source `brand.json` registry.
+
+### MCP server
+
+`orion-core::mcp` (`crates/orion-core/src/mcp.rs`) serves the **Model Context Protocol**
+over **Streamable HTTP** on `127.0.0.1:19317/mcp` (loopback only; `DEFAULT_PORT = 19317`).
+It exposes **16 tools** covering all ORION capabilities: `quick_pack`, `batch_unzip`,
+`unzip_scan_dir`, `file_checksum`, `textconf_format`, `textconf_validate`,
+`textconf_convert`, `qrcode_generate`, `transfer_start`, `transfer_status`,
+`transfer_stop`, `omininet_status`, `omininet_start`, `omininet_stop`, `omininet_scan`,
+and `omininet_send`. Start/stop and status are driven by the `mcp_status` / `mcp_start` /
+`mcp_stop` Tauri commands from the MCP Server panel (`src/apps/mcp/McpPanel.tsx`,
+Intelligence category) or by the auto-start-MCP setting. An end-to-end loopback test
+(`mcp::tests::serves_mcp_over_loopback`) keeps the transport honest.
+
+### QR Studio
+
+The QR Code app goes beyond plain text/URL codes: content types are text, URL, and WiFi
+(`WIFI:T:<enc>;S:<ssid>;P:<pass>;H:<true|false>;;` payload built by `build_wifi_payload`
+with field escaping); the
+foreground fill is solid, a vertical top-to-bottom gradient, or an image mask (SVG
+`<mask>` + `<image>` data URL); the background can be any hex color or `transparent`;
+data-module shapes are square / rounded / dot / diamond; finder-eye shapes are square /
+rounded / circle with an optional independent eye color; the quiet-zone margin is 0–10
+modules (default 4); error correction is L / M / Q / H. Export is SVG (download of the
+generated markup) or PNG (canvas rasterization) from `src/apps/qrcode/QrCodePanel.tsx`.
+
+### Native platform entry points
+
+- **macOS App menu:** `关于 Omini ORION`, `设置…` (`⌘,`), plus Hide/Quit predefined items
+  (`setup_app_menu`).
+- **Linux File menu:** `文件` submenu with `设置…` and `关于 Omini ORION` — compatible with
+  the KDE Global Menu.
+- **Windows / cross-platform system tray:** `Omini ORION` (show window), `设置`, `关于`,
+  `退出` (`setup_tray`); left-click re-opens the main window. Windows attaches no menu bar
+  — the tray menu is the native entry point there.
+- macOS background mode uses `ActivationPolicy::Accessory` (hide Dock) per the
+  hide-Dock-in-background setting; autostart uses `tauri-plugin-autostart` and launches
+  with `--silent` to start hidden in the tray.
+
+### App icons
+
+Cross-platform app icons are regenerated from the official icon set into
+`src-tauri/icons/` (`.ico`, `.icns`, Windows/macOS/Android/iOS sizes) with
+`src/assets/app-icon.png` as the in-app source image.
 
 ## Catalog & Extension
 
