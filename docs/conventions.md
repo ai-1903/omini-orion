@@ -2,6 +2,14 @@
 
 ## Documentation
 
+- **Language:** all repository documentation, code comments, and agent task prompts are in
+  **English**; the user-facing app UI copy is in **Simplified Chinese (简体中文)**.
+- **Layout:** the app uses a native desktop-app responsive layout — a sticky top bar and
+  grid/flex panels that adapt through CSS breakpoints (see `src/components/TopNavBar.tsx`,
+  which progressively collapses nav icons, dividers, and the brand title as the window
+  narrows).
+- **Brand lockup:** the custom Omini SVG wordmark lives at `src/assets/logo.svg` and is
+  paired with the ORION title in the top bar.
 - `AGENTS.md` and `CLAUDE.md` are **indexes** — table-of-contents files that link into
   `docs/`. Keep them short; put the detail in a document under `docs/`.
 - Every new document in `docs/` must be listed in [`docs/README.md`](README.md).
@@ -17,14 +25,20 @@
 
 - **Components:** always use `@fluentui/react-components` (v9) and `@fluentui/react-icons`
   (Fluent 2). Do **not** import `@fluentui/react` (v8) or use legacy v8 APIs.
-- Wrap the app in `<FluentProvider theme={webLightTheme}>`; use Fluent components
-  (`Button`, `Card`, `Field`, `Input`, `Textarea`, `Select`, `Table`, `Text`, …) and
-  Fluent `tokens` for spacing/colour — no separate custom stylesheet.
-- Fluent 2 works out of the box for a Microsoft-style, restrained look; no custom UI
-  effects are needed.
-- Icons are Fluent system icons from `@fluentui/react-icons` (e.g. `ArrowUpload24Regular`),
+- **Theme & Brand Colour:** wrap the app in `<FluentProvider theme={webLightTheme}>` using
+  Microsoft Blue brand tokens (`tokens.colorBrandBackground`, `tokens.colorBrandForeground1`,
+  `tokens.colorBrandBackground2`, etc.) and Fluent neutral/status tokens. No external custom
+  CSS frameworks.
+- **Motion:** every major surface and interactive component (top bar mega menus, page/panel
+  transitions, cards, drop zones, alerts, result tables) uses Fluent 2 motion primitives
+  (`createPresenceComponent`, `createMotionComponent`, and `motionTokens`) from
+  `@fluentui/react-components` — see `src/components/Motion.tsx`.
+- **File / Folder Inputs:** prefer the shared `DropZone` component (`src/components/DropZone.tsx`)
+  supporting drag-and-drop, click-to-select, and manual path fallback over bare text inputs.
+- **Icons:** use Fluent system icons from `@fluentui/react-icons` (e.g. `ArrowUpload24Regular`),
   mapped per app in `src/apps/AppIcon.tsx`.
-- Colour is reserved for status only: Fluent danger/success status tokens.
+- **Status Colours:** use Fluent semantic status tokens (`colorStatusSuccess*`,
+  `colorStatusDanger*`, `colorStatusWarning*`) for verification, errors, and live service states.
 
 ## Coding
 

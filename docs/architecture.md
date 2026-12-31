@@ -13,7 +13,9 @@ built yet.
   side (candidate SDK: the official Rust `rmcp` crate), independent of the UI.
 - MCP transports: **both** — `stdio` first (an AI client launches/attaches to ORION over
   stdio), Streamable HTTP later (ORION listens on a local port).
-- The UI is an **App Matrix** home screen: a grid of app tiles, iOS home-screen style.
+- The UI opens to a modern **OA-style Welcome Home** workspace topped by a **Microsoft
+  Azure-style menu bar** where each menu item (`Omini`, `File`, `Edit`, `Tools`, `Network`,
+  `Intelligence`) expands into an animated **Mega Menu** containing the **App Matrix**.
   Every app is a capability module in `orion-core`, exposed both to the UI (Tauri command)
   and to AI (MCP tool). See [features/app-matrix.md](features/app-matrix.md).
 - Desktop app only for now. A separate CLI / headless mode is **not required** — the MCP
@@ -41,10 +43,13 @@ built yet.
 ├── pnpm-lock.yaml
 ├── index.html                # Vite entry
 ├── vite.config.ts / tsconfig.json
-├── src/                      # React + TypeScript UI (App Matrix in App.tsx)
+├── src/                      # React + TypeScript UI (responsive desktop shell)
+│   ├── assets/logo.svg       # Custom Omini SVG wordmark (brand lockup)
+│   ├── components/           # TopNavBar, MegaMenu, HomePage, DropZone, Motion
 │   ├── apps/catalog.ts       # App Matrix catalog
 │   ├── apps/AppIcon.tsx      # App -> Fluent icon mapping
 │   ├── apps/<id>/            # One panel component per app
+│   ├── lib/hash.ts           # Client-side MD5/SHA-256 for browser preview
 │   └── lib/ipc.ts            # invoke() wrapper + error helper
 ├── src-tauri/                # Thin Tauri shell: commands, capabilities, config, icons
 │   ├── Cargo.toml
@@ -53,7 +58,7 @@ built yet.
 │   └── src/
 ├── crates/orion-core/        # Core engine — pure Rust, no Tauri dependency
 │   ├── Cargo.toml
-│   └── src/ (error, pack, qrcode, textconf, transfer, unzip)
+│   └── src/ (checksum, error, pack, qrcode, textconf, transfer, unzip)
 ├── docs/
 └── Cargo.toml                # Root Cargo workspace: members = ["src-tauri", "crates/orion-core"]
 ```

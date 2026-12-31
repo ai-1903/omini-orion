@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { Button, Field, Input, Text, Textarea, tokens } from "@fluentui/react-components";
+import { Button, Field, Input, Text, tokens } from "@fluentui/react-components";
 import { Archive24Regular } from "@fluentui/react-icons";
+import DropZone from "../../components/DropZone";
+import { RevealPresence } from "../../components/Motion";
 import { call, errorText } from "../../lib/ipc";
 
 export default function QuickPackPanel() {
-  const [paths, setPaths] = useState("");
+  const [paths, setPaths] = useState<string[]>([]);
   const [output, setOutput] = useState("");
   const [result, setResult] = useState("");
   const [err, setErr] = useState("");
@@ -15,11 +17,7 @@ export default function QuickPackPanel() {
     setResult("");
     setBusy(true);
     try {
-      const list = paths
-        .split("\n")
-        .map((s) => s.trim())
-        .filter(Boolean);
-      const out = await call<string>("pack_paths", { paths: list, output: output.trim() });
+      const out = await call<string>("pack_paths", { paths, output: output.trim() });
       setResult(out);
     } catch (e) {
       setErr(errorText(e));
@@ -29,42 +27,45 @@ export default function QuickPackPanel() {
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <Field label="Files or folders to pack (one path per line)">
-        <Textarea
-          rows={4}
-          value={paths}
-          onChange={(_, d) => setPaths(d.value)}
-          placeholder={"/path/to/file\n/path/to/folder"}
-        />
-      </Field>
-      <Field label="Output archive (.tar.gz)">
+    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <DropZone
+        label="待打包的文件或文件夹"
+        hint="可拖入多个文件或文件夹，也可点击选择文件"
+        mode="any"
+        multiple
+        paths={paths}
+        onChange={setPaths}
+        manualPlaceholder="输入文件或文件夹路径"
+      />
+      <Field label="输出路径（.tar.gz）">
         <Input
           value={output}
           onChange={(_, d) => setOutput(d.value)}
-          placeholder="/path/to/out.tar.gz"
+          placeholder="例如 /Users/Shared/备份.tar.gz"
         />
       </Field>
-      <div style={{ display: "flex", gap: 8 }}>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <Button
           appearance="primary"
           icon={<Archive24Regular />}
           onClick={pack}
-          disabled={busy || !paths.trim() || !output.trim()}
+          disabled={busy || paths.length === 0 || !output.trim()}
         >
-          {busy ? "Packing…" : "Pack"}
+          {busy ? "正在打包…" : "开始打包"}
         </Button>
       </div>
-      {err && (
+
+      <RevealPresence visible={Boolean(err)} unmountOnExit>
         <Text role="alert" style={{ color: tokens.colorStatusDangerForeground1 }}>
           {err}
         </Text>
-      )}
-      {result && (
+      </RevealPresence>
+
+      <RevealPresence visible={Boolean(result)} unmountOnExit>
         <Text style={{ color: tokens.colorStatusSuccessForeground1 }}>
-          Created <code>{result}</code>
+          已创建 <code>{result}</code>
         </Text>
-      )}
+      </RevealPresence>
     </div>
   );
 }

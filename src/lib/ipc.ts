@@ -6,7 +6,7 @@ export const isTauri = () =>
 
 export async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   if (!isTauri()) {
-    throw new Error("This action needs the Omini ORION desktop app (Tauri runtime).");
+    throw new Error("请在 Omini ORION 桌面版中执行此操作。");
   }
   return invoke<T>(cmd, args);
 }

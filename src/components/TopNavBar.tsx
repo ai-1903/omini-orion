@@ -1,0 +1,298 @@
+import logo from "../assets/logo.svg";
+import {
+  Button,
+  Text,
+  Tooltip,
+  makeStyles,
+  mergeClasses,
+  motionTokens,
+  shorthands,
+  tokens,
+} from "@fluentui/react-components";
+import {
+  ChevronDown12Regular,
+  GridDots24Filled,
+  Home20Regular,
+  Sparkle16Regular,
+} from "@fluentui/react-icons";
+import { MENU_CATEGORIES } from "../apps/catalog";
+import type { AppId, TopMenuId } from "../apps/types";
+
+export interface TopNavBarProps {
+  /** Currently open mega-menu id, or null if collapsed. */
+  openMenu: TopMenuId | null;
+  /** Currently active app id, or null when on the OA Welcome Home. */
+  activeApp: AppId | null;
+  /** Active local transfer URL, if File Transport is currently running. */
+  activeTransferUrl: string | null;
+  onToggleMenu: (menu: TopMenuId) => void;
+  onGoHome: () => void;
+  onSelectApp: (id: AppId) => void;
+}
+
+const useStyles = makeStyles({
+  bar: {
+    whiteSpace: "nowrap",
+    "@media (max-width: 840px)": {
+      padding: "0 4px",
+      "& nav svg": { display: "none" },
+      "& nav button": { padding: "0 6px", gap: 0 },
+    },
+    "@media (max-width: 620px)": {
+      "& nav button": { padding: "0 5px" },
+    },
+    "@media (max-width: 455px)": {
+      "& nav button": { padding: "0 3px" },
+    },
+    position: "sticky",
+    top: 0,
+    zIndex: 1000,
+    height: "48px",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: `0 ${tokens.spacingHorizontalM}`,
+    backgroundColor: tokens.colorBrandBackground,
+    color: tokens.colorNeutralForegroundOnBrand,
+    boxShadow: tokens.shadow4,
+    userSelect: "none",
+  },
+  leftGroup: {
+    display: "flex",
+    alignItems: "center",
+    height: "100%",
+    gap: "2px",
+  },
+  ominiButton: {
+    height: "36px",
+    width: "36px",
+    minWidth: "36px",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: tokens.borderRadiusMedium,
+    ...shorthands.border("none"),
+    backgroundColor: "transparent",
+    color: tokens.colorNeutralForegroundOnBrand,
+    cursor: "pointer",
+    transitionProperty: "background-color, transform",
+    transitionDuration: `${motionTokens.durationFast}ms`,
+    transitionTimingFunction: motionTokens.curveDecelerateMid,
+    ":hover": {
+      backgroundColor: "rgba(255, 255, 255, 0.14)",
+    },
+    ":active": {
+      transform: "scale(0.94)",
+    },
+  },
+  ominiButtonOpen: {
+    backgroundColor: "rgba(255, 255, 255, 0.22)",
+  },
+  divider: {
+    "@media (max-width: 840px)": { display: "none" },
+    width: "1px",
+    height: "20px",
+    backgroundColor: "rgba(255, 255, 255, 0.24)",
+    margin: `0 ${tokens.spacingHorizontalS}`,
+  },
+  wordmark: {
+    marginInline: "-10px",
+  },
+  brandTitle: {
+    "@media (max-width: 455px)": { display: "none" },
+    display: "inline-flex",
+    alignItems: "center",
+    gap: tokens.spacingHorizontalXS,
+    height: "36px",
+    padding: `0 ${tokens.spacingHorizontalS}`,
+    marginRight: tokens.spacingHorizontalS,
+    borderRadius: tokens.borderRadiusMedium,
+    ...shorthands.border("none"),
+    backgroundColor: "transparent",
+    color: tokens.colorNeutralForegroundOnBrand,
+    fontWeight: tokens.fontWeightSemibold,
+    fontSize: tokens.fontSizeBase300,
+    letterSpacing: "0.01em",
+    cursor: "pointer",
+    transitionProperty: "background-color",
+    transitionDuration: `${motionTokens.durationFast}ms`,
+    ":hover": {
+      backgroundColor: "rgba(255, 255, 255, 0.12)",
+    },
+  },
+  navItems: {
+    display: "flex",
+    alignItems: "center",
+    height: "100%",
+    gap: "2px",
+  },
+  menuTrigger: {
+    position: "relative",
+    height: "36px",
+    padding: `0 ${tokens.spacingHorizontalM}`,
+    display: "inline-flex",
+    alignItems: "center",
+    gap: "6px",
+    borderRadius: tokens.borderRadiusMedium,
+    ...shorthands.border("none"),
+    backgroundColor: "transparent",
+    color: tokens.colorNeutralForegroundOnBrand,
+    fontSize: tokens.fontSizeBase300,
+    fontWeight: tokens.fontWeightMedium,
+    cursor: "pointer",
+    transitionProperty: "background-color, transform",
+    transitionDuration: `${motionTokens.durationFast}ms`,
+    transitionTimingFunction: motionTokens.curveDecelerateMid,
+    ":hover": {
+      backgroundColor: "rgba(255, 255, 255, 0.14)",
+    },
+    ":active": {
+      transform: "scale(0.97)",
+    },
+  },
+  menuTriggerOpen: {
+    backgroundColor: "rgba(255, 255, 255, 0.22)",
+  },
+  chevron: {
+    display: "inline-flex",
+    alignItems: "center",
+    opacity: 0.85,
+    transitionProperty: "transform",
+    transitionDuration: `${motionTokens.durationFast}ms`,
+    transitionTimingFunction: motionTokens.curveDecelerateMax,
+  },
+  chevronOpen: {
+    transform: "rotate(180deg)",
+  },
+  rightGroup: {
+    "@media (max-width: 620px)": { display: "none" },
+    display: "flex",
+    alignItems: "center",
+    gap: tokens.spacingHorizontalS,
+  },
+  livePill: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: "6px",
+    padding: "4px 10px",
+    borderRadius: tokens.borderRadiusCircular,
+    backgroundColor: "rgba(255, 255, 255, 0.16)",
+    color: tokens.colorNeutralForegroundOnBrand,
+    ...shorthands.border("1px", "solid", "rgba(255, 255, 255, 0.26)"),
+    cursor: "pointer",
+    fontSize: tokens.fontSizeBase200,
+    transitionProperty: "background-color",
+    transitionDuration: `${motionTokens.durationFast}ms`,
+    ":hover": {
+      backgroundColor: "rgba(255, 255, 255, 0.24)",
+    },
+  },
+  liveDot: {
+    width: "7px",
+    height: "7px",
+    borderRadius: tokens.borderRadiusCircular,
+    backgroundColor: tokens.colorPaletteLightGreenForeground1,
+    boxShadow: "0 0 0 2px rgba(255,255,255,0.35)",
+  },
+  homeButton: {
+    color: tokens.colorNeutralForegroundOnBrand,
+    ":hover": {
+      backgroundColor: "rgba(255, 255, 255, 0.14)",
+      color: tokens.colorNeutralForegroundOnBrand,
+    },
+  },
+});
+
+export default function TopNavBar({
+  openMenu,
+  activeApp,
+  activeTransferUrl,
+  onToggleMenu,
+  onGoHome,
+  onSelectApp,
+}: TopNavBarProps) {
+  const styles = useStyles();
+
+  return (
+    <header className={styles.bar} role="banner">
+      <div className={styles.leftGroup}>
+        <Tooltip content="Omini 菜单 — 全部服务" relationship="label" positioning="below">
+          <button
+            type="button"
+            aria-label="Omini 菜单 — 全部服务"
+            aria-expanded={openMenu === "omini"}
+            className={mergeClasses(
+              styles.ominiButton,
+              openMenu === "omini" && styles.ominiButtonOpen,
+            )}
+            onClick={() => onToggleMenu("omini")}
+          >
+            <GridDots24Filled aria-hidden="true" />
+          </button>
+        </Tooltip>
+
+        <button
+          type="button"
+          className={styles.brandTitle}
+          onClick={onGoHome}
+          title="返回 Omini ORION 工作台"
+        >
+          <img className={styles.wordmark} src={logo} alt="Omini" width={64} height={24} />
+          <span>ORION</span>
+        </button>
+
+        <span className={styles.divider} aria-hidden="true" />
+
+        <nav className={styles.navItems} aria-label="应用分类">
+          {MENU_CATEGORIES.map((cat) => {
+            const isOpen = openMenu === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                aria-expanded={isOpen}
+                className={mergeClasses(styles.menuTrigger, isOpen && styles.menuTriggerOpen)}
+                onClick={() => onToggleMenu(cat.id)}
+              >
+                {cat.id === "intelligence" && <Sparkle16Regular />}
+                <span>{cat.label}</span>
+                <span className={mergeClasses(styles.chevron, isOpen && styles.chevronOpen)}>
+                  <ChevronDown12Regular />
+                </span>
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+
+      <div className={styles.rightGroup}>
+        {activeTransferUrl && (
+          <button
+            type="button"
+            className={styles.livePill}
+            onClick={() => onSelectApp("file-transfer")}
+            title={`正在共享 ${activeTransferUrl}`}
+          >
+            <span className={styles.liveDot} />
+            <Text size={200} style={{ color: "inherit" }}>
+              共享中
+            </Text>
+          </button>
+        )}
+
+        {activeApp !== null && (
+          <Button
+            appearance="subtle"
+            size="small"
+            icon={<Home20Regular />}
+            className={styles.homeButton}
+            onClick={onGoHome}
+          >
+            工作台
+          </Button>
+        )}
+
+      </div>
+    </header>
+  );
+}

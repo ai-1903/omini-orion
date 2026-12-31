@@ -10,16 +10,24 @@
 ## What it is
 
 Omini ORION is an omni-domain runtime and intelligent orchestration nexus — a
-cross-platform desktop app that gathers the tools the user needs into one **App Matrix**
-home screen, backed by a Rust core engine, and (planned) an MCP server through which AI
-clients can drive the same capabilities.
+cross-platform desktop app that opens to a modern OA-style welcome workspace with a
+Microsoft Azure-style top menu bar and animated mega-menu **App Matrix**, backed by a Rust
+core engine, and (planned) an MCP server through which AI clients can drive the same
+capabilities.
 
 ## Status
 
-**First MVP complete (2026-12-31).** Working desktop app: App Matrix UI (Tauri 2 + React +
-Fluent 2) with five apps — File Transport, Quick Pack, Batch Unzip, JSON / YAML, QR Code —
-backed by the unit-tested `orion-core` Rust engine. Not yet built: the MCP server, native
-file pickers, installable bundles. See [mvp.md](mvp.md).
+**MVP + OA Workspace UI Refresh (2026-12-31).** Working desktop app shell (Tauri 2 + React
++ Fluent 2) with an OA-style welcome home page, Azure-style top navigation bar with
+animated mega menus (`Omini`, `File`, `Edit`, `Tools`, `Network`, `Intelligence`), unified
+drag-and-drop / click-to-select `DropZone` inputs, a Simplified Chinese (简体中文) responsive
+desktop UI with the custom Omini SVG wordmark, and six app panels — File Transport, Quick
+Pack, Batch Unzip, File Checksum, JSON / YAML, and QR Code. All six core modules are
+implemented and unit-tested in `orion-core` (13 unit tests), including the streaming Rust
+`checksum` module (MD5 + SHA-256) behind the async `file_checksum` Tauri command. Blocking
+core work runs off the UI thread via `spawn_blocking`, and `DropZone` opens native file
+pickers through `tauri-plugin-dialog`. The MCP server and installable bundles are next. See
+[mvp.md](mvp.md).
 
 ## Decisions log
 
@@ -31,5 +39,10 @@ with a short rationale so agents and contributors can see why things are the way
 | 2026-12-31 | Cross-platform desktop app: Tauri 2 shell + React/TS UI + Rust core engine in its own crate | Runs on Windows, macOS, Linux; engine kept UI-agnostic — see [architecture.md](architecture.md) |
 | 2026-12-31 | ORION is a general "run everything I need" runtime and hosts an MCP server for AI clients | AI connects to ORION via MCP; the MCP server is the programmatic surface |
 | 2026-12-31 | pnpm for the frontend; no separate CLI or headless mode | Desktop app + MCP server cover the need |
-| 2026-12-31 | UI built with Fluent 2: `@fluentui/react-components` v9 + `@fluentui/react-icons` only; no v8 | Restrained, Microsoft-style out of the box; rule recorded in AGENTS.md |
-| 2026-12-31 | App-like chrome: no web-style header, brand name or clock in the UI | It is a desktop app, not a website; the matrix is the first screen |
+| 2026-12-31 | UI built with Fluent 2: `@fluentui/react-components` v9 + `@fluentui/react-icons` only; no v8; Microsoft Blue (`webLightTheme`) brand palette | Consistent Microsoft-style visual language and built-in motion tokens; rule recorded in AGENTS.md |
+| 2026-12-31 | OA-style welcome home screen + Azure-style top menu bar with animated mega menus (supersedes earlier "no header" rule) | Gives a scalable, discoverable workspace as the app catalog grows across domains |
+| 2026-12-31 | Repository documentation, code comments, and agent task prompts in English; user-facing app UI copy in Simplified Chinese (简体中文) | Keeps codebase and multi-agent handoffs consistent while the product UI serves Chinese users |
+| 2026-12-31 | Streaming MD5 + SHA-256 `checksum` module in `orion-core`, exposed as the async `file_checksum` Tauri command | Large files hash in fixed-size chunks without loading into memory; core stays UI-agnostic |
+| 2026-12-31 | Blocking `orion-core` calls run through `tauri::async_runtime::spawn_blocking` | Keeps the webview UI thread responsive during pack, unzip, and checksum work |
+| 2026-12-31 | Native file pickers via `tauri-plugin-dialog` (browser fallback kept in `DropZone`) | Native desktop UX in the shell; one component still works in browser preview |
+| 2026-12-31 | Responsive native desktop layout + custom Omini SVG wordmark at `src/assets/logo.svg` | Consistent brand lockup and a top bar/window that adapts to narrow widths |

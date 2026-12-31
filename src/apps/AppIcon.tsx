@@ -3,6 +3,7 @@ import {
   ArrowUpload24Regular,
   Archive24Regular,
   FolderZip24Regular,
+  ShieldCheckmark24Regular,
   Code24Regular,
   QrCode24Regular,
 } from "@fluentui/react-icons";
@@ -12,11 +13,16 @@ const ICONS: Record<IconName, ReactElement> = {
   transfer: <ArrowUpload24Regular />,
   pack: <Archive24Regular />,
   unzip: <FolderZip24Regular />,
+  checksum: <ShieldCheckmark24Regular />,
   code: <Code24Regular />,
   qrcode: <QrCode24Regular />,
 };
 
-/** Monochrome Fluent icon for an app tile. Size follows the parent's font-size. */
-export default function AppIcon({ name, size = 28 }: { name: IconName; size?: number }) {
-  return <span style={{ fontSize: size, lineHeight: 0, display: "inline-flex" }}>{ICONS[name]}</span>;
+/** Fluent system icon for an app tile or header. Size follows the container font-size. */
+export default function AppIcon({ name, size = 24 }: { name: IconName; size?: number }) {
+  return (
+    <span style={{ fontSize: size, lineHeight: 0, display: "inline-flex", alignItems: "center" }}>
+      {ICONS[name]}
+    </span>
+  );
 }

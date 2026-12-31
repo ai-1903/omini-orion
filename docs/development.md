@@ -27,7 +27,7 @@ src/apps/AppIcon.tsx  Maps each app to a Fluent icon (@fluentui/react-icons)
 src/apps/catalog.ts   App Matrix catalog — add new apps here
 src/apps/<id>/        Each app's panel component
 src-tauri/            Tauri shell: commands in src/lib.rs, config in tauri.conf.json
-crates/orion-core/    Core engine modules (pack, unzip, textconf, qrcode, transfer)
+crates/orion-core/    Core engine modules (checksum, pack, unzip, textconf, qrcode, transfer)
 docs/                 Project documentation
 ```
 

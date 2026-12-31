@@ -41,8 +41,8 @@ full document — details live in [`docs/`](docs/README.md).
 
 ## Status
 
-First MVP complete — see [docs/mvp.md](docs/mvp.md). Not yet built: the MCP server, native
-file pickers, installable bundles.
+First MVP complete — see [docs/mvp.md](docs/mvp.md). Not yet built: the MCP server and
+installable bundles.
 
 ## Rules of thumb
 

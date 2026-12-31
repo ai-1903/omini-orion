@@ -24,4 +24,5 @@ documentation lives in [`docs/`](docs/README.md). Shared agent guidance is in
 
 - Do not grow this file into a full document. Add detail to `docs/` and link it from the
   table above.
-- No build, test, or lint commands exist yet; document them in `docs/` when tooling is added.
+- Build and test commands exist (`pnpm tauri dev`, `pnpm build`, `cargo test -p orion-core`);
+  see [`docs/development.md`](docs/development.md).

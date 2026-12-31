@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Button, Field, Input, Text, tokens } from "@fluentui/react-components";
 import { Play24Regular, Stop24Regular } from "@fluentui/react-icons";
-import { call, errorText } from "../../lib/ipc";
+import DropZone from "../../components/DropZone";
+import { RevealPresence } from "../../components/Motion";
+import { call, errorText, isTauri } from "../../lib/ipc";
 
 interface TransferInfo {
   url: string;
@@ -11,15 +13,23 @@ interface TransferInfo {
 }
 
 export default function FileTransferPanel() {
-  const [dir, setDir] = useState("");
+  const [dirs, setDirs] = useState<string[]>([]);
   const [port, setPort] = useState("");
   const [info, setInfo] = useState<TransferInfo | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const dir = dirs[0] ?? "";
+
   useEffect(() => {
+    if (!isTauri()) return;
     call<TransferInfo | null>("transfer_status")
-      .then((i) => setInfo(i ?? null))
+      .then((i) => {
+        if (i) {
+          setInfo(i);
+          if (i.directory) setDirs([i.directory]);
+        }
+      })
       .catch(() => {});
   }, []);
 
@@ -47,58 +57,75 @@ export default function FileTransferPanel() {
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <Field label="Folder to share">
-        <Input value={dir} onChange={(_, d) => setDir(d.value)} placeholder="/path/to/folder" />
+    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <DropZone
+        label="共享文件夹"
+        hint="同一局域网内的设备可通过 HTTP 访问此文件夹"
+        mode="folder"
+        paths={dirs}
+        onChange={setDirs}
+        manualPlaceholder="输入共享文件夹路径"
+      />
+      <Field label="端口（留空则随机分配）" style={{ maxWidth: 260 }}>
+        <Input value={port} onChange={(_, d) => setPort(d.value)} placeholder="例如 8080" />
       </Field>
-      <Field label="Port (optional, blank = random)">
-        <Input value={port} onChange={(_, d) => setPort(d.value)} placeholder="e.g. 8080" />
-      </Field>
-      <div style={{ display: "flex", gap: 8 }}>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <Button
           appearance="primary"
           icon={<Play24Regular />}
           onClick={start}
           disabled={busy || !dir.trim()}
         >
-          {busy ? "Starting…" : "Start sharing"}
+          {busy ? "正在启动…" : "开始共享"}
         </Button>
         <Button icon={<Stop24Regular />} onClick={stop} disabled={!info}>
-          Stop
+          停止共享
         </Button>
       </div>
-      {err && (
+
+      <RevealPresence visible={Boolean(err)} unmountOnExit>
         <Text role="alert" style={{ color: tokens.colorStatusDangerForeground1 }}>
           {err}
         </Text>
-      )}
-      {info && (
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: 12,
-            padding: 16,
-            borderRadius: tokens.borderRadiusMedium,
-            backgroundColor: tokens.colorNeutralBackground2,
-            border: `1px solid ${tokens.colorNeutralStroke2}`,
-          }}
-        >
-          <Text>
-            Open on any device on the same network: <code>{info.url}</code>
-          </Text>
-          <div
-            style={{
-              width: 220,
-              padding: 10,
-              background: "#fff",
-              border: `1px solid ${tokens.colorNeutralStroke2}`,
-              borderRadius: tokens.borderRadiusMedium,
-            }}
-            dangerouslySetInnerHTML={{ __html: info.qr_svg }}
-          />
+      </RevealPresence>
+
+      <RevealPresence visible={Boolean(info)} unmountOnExit>
+        <div>
+          {info && (
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: 12,
+                padding: 16,
+                borderRadius: tokens.borderRadiusMedium,
+                backgroundColor: tokens.colorNeutralBackground2,
+                border: `1px solid ${tokens.colorNeutralStroke2}`,
+              }}
+            >
+              <Text>
+                在同一局域网内扫码或打开 <code>{info.url}</code>
+              </Text>
+              <div
+                style={{
+                  width: "min(100%, 220px)",
+                  aspectRatio: "1",
+                  boxSizing: "border-box",
+                  padding: 10,
+                  background: "#fff",
+                  border: `1px solid ${tokens.colorNeutralStroke2}`,
+                  borderRadius: tokens.borderRadiusMedium,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  overflow: "hidden",
+                }}
+                dangerouslySetInnerHTML={{ __html: info.qr_svg }}
+              />
+            </div>
+          )}
         </div>
-      )}
+      </RevealPresence>
     </div>
   );
 }

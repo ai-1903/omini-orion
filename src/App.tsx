@@ -1,21 +1,85 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
+  Badge,
   Button,
-  Card,
   Caption1,
-  Subtitle1,
+  Card,
   Title2,
+  makeStyles,
+  shorthands,
   tokens,
 } from "@fluentui/react-components";
-import { ArrowLeft24Regular } from "@fluentui/react-icons";
-import { APPS } from "./apps/catalog";
-import type { AppId } from "./apps/types";
+import { ArrowLeft20Regular } from "@fluentui/react-icons";
+import { APPS, MENU_CATEGORIES } from "./apps/catalog";
+import type { AppId, TopMenuId } from "./apps/types";
 import AppIcon from "./apps/AppIcon";
 import FileTransferPanel from "./apps/file-transfer/FileTransferPanel";
 import QuickPackPanel from "./apps/quick-pack/QuickPackPanel";
 import BatchUnzipPanel from "./apps/batch-unzip/BatchUnzipPanel";
+import FileChecksumPanel from "./apps/file-checksum/FileChecksumPanel";
 import JsonYamlPanel from "./apps/json-yaml/JsonYamlPanel";
 import QrCodePanel from "./apps/qrcode/QrCodePanel";
+import TopNavBar from "./components/TopNavBar";
+import MegaMenu from "./components/MegaMenu";
+import HomePage from "./components/HomePage";
+import { PageEnter } from "./components/Motion";
+import { call, isTauri } from "./lib/ipc";
+
+interface TransferStatus {
+  url: string;
+}
+
+const useStyles = makeStyles({
+  shell: {
+    minHeight: "100vh",
+    display: "flex",
+    flexDirection: "column",
+    backgroundColor: tokens.colorNeutralBackground2,
+    color: tokens.colorNeutralForeground1,
+  },
+  appWorkspace: {
+    flex: 1,
+    width: "100%",
+    maxWidth: "1080px",
+    margin: "0 auto",
+    padding: "clamp(12px, 2vw, 24px)",
+    boxSizing: "border-box",
+    display: "flex",
+    flexDirection: "column",
+    gap: tokens.spacingVerticalL,
+  },
+  appHeaderRow: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: tokens.spacingHorizontalM,
+    flexWrap: "wrap",
+  },
+  appIdentity: {
+    display: "flex",
+    alignItems: "center",
+    gap: tokens.spacingHorizontalM,
+  },
+  appIconCard: {
+    width: "48px",
+    height: "48px",
+    borderRadius: tokens.borderRadiusLarge,
+    backgroundColor: tokens.colorBrandBackground2,
+    color: tokens.colorBrandForeground1,
+    ...shorthands.border("1px", "solid", tokens.colorBrandStroke2),
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  panelCard: {
+    padding: "clamp(12px, 2vw, 24px)",
+    overflowWrap: "anywhere",
+    "& input, & textarea": { minWidth: 0 },
+    borderRadius: tokens.borderRadiusLarge,
+    backgroundColor: tokens.colorNeutralBackground1,
+  },
+});
 
 function Panel({ id }: { id: AppId }) {
   switch (id) {
@@ -25,6 +89,8 @@ function Panel({ id }: { id: AppId }) {
       return <QuickPackPanel />;
     case "batch-unzip":
       return <BatchUnzipPanel />;
+    case "file-checksum":
+      return <FileChecksumPanel />;
     case "json-yaml":
       return <JsonYamlPanel />;
     case "qrcode":
@@ -33,110 +99,100 @@ function Panel({ id }: { id: AppId }) {
 }
 
 export default function App() {
+  const styles = useStyles();
   const [active, setActive] = useState<AppId | null>(null);
+  const [openMenu, setOpenMenu] = useState<TopMenuId | null>(null);
+  const [activeTransferUrl, setActiveTransferUrl] = useState<string | null>(null);
+
+  // Poll live File Transport status once on mount and whenever returning to Home.
+  useEffect(() => {
+    if (!isTauri()) return;
+    call<TransferStatus | null>("transfer_status")
+      .then((info) => setActiveTransferUrl(info?.url ?? null))
+      .catch(() => setActiveTransferUrl(null));
+  }, [active]);
+
   const app = APPS.find((a) => a.id === active) ?? null;
+  const appCategory = app
+    ? MENU_CATEGORIES.find((c) => c.id === app.category)?.label ?? app.category
+    : null;
+
+  function handleToggleMenu(menu: TopMenuId) {
+    setOpenMenu((prev) => (prev === menu ? null : menu));
+  }
+
+  function handleSelectApp(id: AppId) {
+    setActive(id);
+    setOpenMenu(null);
+  }
+
+  function handleGoHome() {
+    setActive(null);
+    setOpenMenu(null);
+  }
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        display: "flex",
-        flexDirection: "column",
-        backgroundColor: tokens.colorNeutralBackground2,
-        color: tokens.colorNeutralForeground1,
-      }}
-    >
-      {app && (
-        <header style={{ display: "flex", alignItems: "center", padding: "12px 16px" }}>
-          <Button
-            appearance="subtle"
-            icon={<ArrowLeft24Regular />}
-            onClick={() => setActive(null)}
-          >
-            Home
-          </Button>
-        </header>
-      )}
+    <div className={styles.shell}>
+      <TopNavBar
+        openMenu={openMenu}
+        activeApp={active}
+        activeTransferUrl={activeTransferUrl}
+        onToggleMenu={handleToggleMenu}
+        onGoHome={handleGoHome}
+        onSelectApp={handleSelectApp}
+      />
+
+      <MegaMenu
+        openMenu={openMenu}
+        activeApp={active}
+        onSelectApp={handleSelectApp}
+        onGoHome={handleGoHome}
+        onClose={() => setOpenMenu(null)}
+      />
 
       {app ? (
-        <main
-          style={{
-            flex: 1,
-            width: "100%",
-            maxWidth: 820,
-            margin: "0 auto",
-            padding: "0 24px 48px",
-            boxSizing: "border-box",
-          }}
-        >
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 12,
-              marginBottom: 18,
-            }}
-          >
-            <Card
-              appearance="outline"
-              size="small"
-              style={{ width: 48, height: 48, justifyContent: "center", alignItems: "center" }}
-            >
-              <AppIcon name={app.icon} size={20} />
-            </Card>
-            <div>
-              <Title2>{app.name}</Title2>
-              <Caption1>{app.subtitle}</Caption1>
-            </div>
-          </div>
-          <Card appearance="outline" style={{ padding: 22 }}>
-            <Panel id={app.id} />
-          </Card>
-        </main>
-      ) : (
-        <main
-          style={{
-            flex: 1,
-            display: "flex",
-            justifyContent: "center",
-            padding: "32px 24px 48px",
-          }}
-        >
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fill, minmax(124px, 1fr))",
-              gap: 16,
-              width: "100%",
-              maxWidth: 720,
-              alignContent: "start",
-            }}
-          >
-            {APPS.map((a) => (
-              <Card
-                key={a.id}
-                appearance="outline"
-                onClick={() => setActive(a.id)}
-                title={a.subtitle}
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 10,
-                  padding: "20px 8px",
-                  minHeight: 112,
-                  cursor: "pointer",
-                  textAlign: "center",
-                  alignSelf: "stretch",
-                }}
+        <PageEnter key={app.id}>
+          <main className={styles.appWorkspace}>
+            <div className={styles.appHeaderRow}>
+              <div className={styles.appIdentity}>
+                <div className={styles.appIconCard}>
+                  <AppIcon name={app.icon} size={22} />
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <Title2>{app.name}</Title2>
+                    {appCategory && (
+                      <Badge appearance="tint" color="brand" size="small">
+                        {appCategory}
+                      </Badge>
+                    )}
+                  </div>
+                  <Caption1 style={{ color: tokens.colorNeutralForeground3 }}>
+                    {app.description}
+                  </Caption1>
+                </div>
+              </div>
+
+              <Button
+                appearance="subtle"
+                icon={<ArrowLeft20Regular />}
+                onClick={handleGoHome}
               >
-                <AppIcon name={a.icon} />
-                <Subtitle1 style={{ textAlign: "center" }}>{a.name}</Subtitle1>
-              </Card>
-            ))}
-          </div>
-        </main>
+                返回工作台
+              </Button>
+            </div>
+
+            <Card appearance="outline" className={styles.panelCard}>
+              <Panel id={app.id} />
+            </Card>
+          </main>
+        </PageEnter>
+      ) : (
+        <HomePage
+          activeTransferUrl={activeTransferUrl}
+          onSelectApp={handleSelectApp}
+          onOpenMenu={setOpenMenu}
+        />
       )}
     </div>
   );

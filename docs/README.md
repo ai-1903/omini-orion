@@ -10,5 +10,6 @@ Index of project documentation. Start from [`overview.md`](overview.md) if you a
 | [features/app-matrix.md](features/app-matrix.md) | App Matrix home screen and app catalog |
 | [development.md](development.md) | Prerequisites, commands, how to add an app |
 | [conventions.md](conventions.md) | Writing, repo, and commit conventions |
+| [third-party.md](third-party.md) | Git-ignored `third_party/` staging folder for upstream repos |
 
 Add a row here whenever a new document is created in `docs/`.

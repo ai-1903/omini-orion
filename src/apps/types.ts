@@ -2,20 +2,43 @@ export type AppId =
   | "file-transfer"
   | "quick-pack"
   | "batch-unzip"
+  | "file-checksum"
   | "json-yaml"
+  | "qrcode";
+
+/** Top-level Azure-style menu categories (excluding the Omini overview menu). */
+export type MenuCategoryId =
+  | "file"
+  | "edit"
+  | "tools"
+  | "network"
+  | "intelligence";
+
+/** All clickable items in the Azure-style top bar. */
+export type TopMenuId = "omini" | MenuCategoryId;
+
+export type IconName =
+  | "transfer"
+  | "pack"
+  | "unzip"
+  | "checksum"
+  | "code"
   | "qrcode";
 
 export interface AppDef {
   id: AppId;
   name: string;
   subtitle: string;
-  /** Name of the monochrome line icon rendered on the tile (see AppIcon.tsx). */
+  description: string;
+  category: MenuCategoryId;
+  /** Name of the Fluent icon rendered on tiles and headers (see AppIcon.tsx). */
   icon: IconName;
+  /** Short badge shown on cards (e.g. "Local", "HTTP", "Hash"). */
+  tag?: string;
 }
 
-export type IconName =
-  | "transfer"
-  | "pack"
-  | "unzip"
-  | "code"
-  | "qrcode";
+export interface MenuCategoryDef {
+  id: MenuCategoryId;
+  label: string;
+  description: string;
+}
