@@ -14,6 +14,7 @@ import { APPS, MENU_CATEGORIES } from "./apps/catalog";
 import type { AppId, TopMenuId } from "./apps/types";
 import AppIcon from "./apps/AppIcon";
 import { useOminiNet } from "./lib/ominiNet";
+import DeleteAuthBanner from "./components/DeleteAuthBanner";
 import IncomingTransferBanner from "./components/IncomingTransferBanner";
 import { listen } from "@tauri-apps/api/event";
 import WelcomeScreen from "./components/WelcomeScreen";
@@ -118,7 +119,9 @@ function Panel({ id }: { id: AppId }) {
 
 export default function App() {
   const styles = useStyles();
-  const [active, setActive] = useState<AppId | null>(null);
+  const [active, setActive] = useState<AppId | null>(() =>
+    !isTauri() && new URLSearchParams(window.location.search).get("preview") === "chatnet" ? "chat-network" : null,
+  );
   const [openMenu, setOpenMenu] = useState<TopMenuId | null>(null);
   const [activeTransferUrl, setActiveTransferUrl] = useState<string | null>(null);
 
@@ -207,6 +210,7 @@ export default function App() {
         onSelectApp={handleSelectApp}
       />
 
+      <DeleteAuthBanner />
       <IncomingTransferBanner pending={service.pending} respond={service.respond} />
 
       <MegaMenu
@@ -229,6 +233,10 @@ export default function App() {
                 </div>
                 <SettingsPage section={settingsTab} onSectionChange={setSettingsTab} {...data} saving={saving} error={error} save={save} onReplay={() => setWelcomeOverride(true)} />
               </main>
+            </PageEnter>
+          ) : active === "chat-network" ? (
+            <PageEnter key="chat-network">
+              <ChatNetworkPanel onBack={handleGoHome} />
             </PageEnter>
           ) : app ? (
             <PageEnter key={app.id}>
@@ -263,9 +271,7 @@ export default function App() {
                 </div>
 
                 <Card appearance="outline" className={styles.panelCard} style={app.id === "qrcode" ? { overflow: "visible" } : undefined}>
-                  {app.id === "chat-network" ? (
-                    <ChatNetworkPanel />
-                  ) : app.id === "download-assistant" ? (
+                  {app.id === "download-assistant" ? (
                     <DownloadAssistantPanel settings={data.settings.downloader} onSettings={() => openSettings("downloader")} />
                   ) : app.id === "file-transfer" ? (
                     <FileTransferPanel service={service} onUrl={setActiveTransferUrl} />

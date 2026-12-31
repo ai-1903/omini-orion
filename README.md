@@ -8,8 +8,8 @@ and Rust.
 
 ## Status
 
-**First MVP complete, including the local MCP server and the Download Assistant.**
-Eight apps work today:
+**First MVP complete, including the local MCP server, the Download Assistant, and
+Omini Chat Net.** Nine apps work today:
 
 - **File Transport** — Omini Net peer-to-peer transfer plus HTTP folder share with a QR link
 - **Quick Pack** — pack files/folders into `.tar.gz`
@@ -18,7 +18,8 @@ Eight apps work today:
 - **JSON / YAML** — view, edit, format, validate, convert
 - **QR Code** — styled QR Studio (text / URL / WiFi) with SVG and PNG export
 - **Download Assistant** — Motrix-style downloads over an external `aria2c` sidecar (HTTP/HTTPS, Magnet, `.torrent`)
-- **MCP Server** — Streamable HTTP on `127.0.0.1:19317/mcp`, 18 tools for AI clients
+- **MCP Server** — Streamable HTTP on `127.0.0.1:19317/mcp`, 23 tools for AI clients
+- **Chat Network** — Omini Chat Net: SQLCipher hub with a web console on `127.0.0.1:19420`, conflict diff windows, and authorized-delete banners
 
 Not yet built: installable bundles.
 

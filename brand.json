@@ -13,5 +13,9 @@
     "broadcastPrefix": "Omini Net | ",
     "poweredByText": "Powered by Omini Net",
     "poweredByUrl": "https://github.com/ai-1903/omini-orion"
+  },
+  "ominiChatNet": {
+    "name": "Omini Chat Net",
+    "chatProductName": "Omini Chat"
   }
 }

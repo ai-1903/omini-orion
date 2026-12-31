@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T11:33:57.475Z",
+  "generatedAt": "2026-12-31T13:04:04.407Z",
   "packages": [
     {
       "name": "axum",
@@ -50,6 +50,30 @@
       "url": "https://github.com/RustCrypto/hashes"
     },
     {
+      "name": "objc2",
+      "version": "0.6.5",
+      "ecosystem": "cargo",
+      "license": "MIT",
+      "description": "Objective-C interface and runtime bindings",
+      "url": "https://github.com/madsmtm/objc2"
+    },
+    {
+      "name": "objc2-app-kit",
+      "version": "0.3.2",
+      "ecosystem": "cargo",
+      "license": "Zlib OR Apache-2.0 OR MIT",
+      "description": "Bindings to the AppKit framework",
+      "url": "https://github.com/madsmtm/objc2"
+    },
+    {
+      "name": "objc2-foundation",
+      "version": "0.3.2",
+      "ecosystem": "cargo",
+      "license": "MIT",
+      "description": "Bindings to the Foundation framework",
+      "url": "https://github.com/madsmtm/objc2"
+    },
+    {
       "name": "orion-core",
       "version": "0.1.0",
       "ecosystem": "cargo",
@@ -80,6 +104,14 @@
       "license": "MIT OR Apache-2.0",
       "description": "higher level HTTP client library",
       "url": "https://github.com/seanmonstar/reqwest"
+    },
+    {
+      "name": "rusqlite",
+      "version": "0.37.0",
+      "ecosystem": "cargo",
+      "license": "MIT",
+      "description": "Ergonomic wrapper for SQLite",
+      "url": "https://github.com/rusqlite/rusqlite"
     },
     {
       "name": "rustls",

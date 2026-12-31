@@ -1,14 +1,15 @@
 # App Matrix & Workspace Shell
 
-Status: **UI shell refreshed + Omini Net + MCP server + Download Assistant added
-(2026-12-31)** — first-launch / version-update Welcome screen, Azure-style top menu bar
-with animated mega menus, split Settings & About page (General / 下载助理 / About),
-`DropZone` + `PathPickerField` inputs, live Omini Net transfer progress, Quick Pack tar
-options, Batch Unzip filename workbench, QR Studio styling, the Motrix-style Download
-Assistant over an external `aria2c` sidecar, and the local MCP Streamable HTTP server.
-All eleven core modules are implemented in `orion-core` (53 unit tests, 38 Tauri
-commands, 9 apps — 8 implemented + 1 placeholder — 18 MCP tools). See
-[../mvp.md](../mvp.md).
+Status: **UI shell refreshed + Omini Net + MCP server + Download Assistant + Omini Chat
+Net added (2026-12-31)** — first-launch / version-update Welcome screen, Azure-style top
+menu bar with animated mega menus, split Settings & About page (General / 下载助理 /
+About), `DropZone` + `PathPickerField` inputs, live Omini Net transfer progress, Quick
+Pack tar options, Batch Unzip filename workbench, QR Studio styling, the Motrix-style
+Download Assistant over an external `aria2c` sidecar, the local MCP Streamable HTTP
+server, and the Omini Chat Net hub (SQLCipher core, built-in web console on
+`127.0.0.1:19420`, diff child window, `DeleteAuthBanner`). All twelve core modules are
+implemented in `orion-core` (57 unit tests, 53 Tauri commands, 9 implemented apps,
+23 MCP tools). See [../mvp.md](../mvp.md).
 
 ## Workspace Layout
 
@@ -87,8 +88,8 @@ Every app in the matrix follows the same four-layer pattern:
 | Tools | QR Code | `qrcode` | **QR Studio** — text, URL, and WiFi (`WIFI:...`) payloads; solid / vertical-gradient / image-mask foreground; background color or transparent; dot shapes (square/rounded/dot/diamond) and eye shapes (square/rounded/circle) with independent eye color; quiet-zone margin; L/M/Q/H error correction; SVG and PNG export | `qrcode` | UI + core + MCP (`qrcode_generate`) |
 | Network | File Transport | `file-transfer` | Two tabs: **Omini Net** peer-to-peer transfer (LocalSend v2 discovery + HTTPS send/receive, live progress/speed card, incoming receives confirmed by the global `IncomingTransferBanner`, panel in `src/apps/file-transfer/OminiNetPanel.tsx`) and **HTTP Web Share** folder sharing with a QR link | `transfer`, `localsend` | UI + core + MCP |
 | Network | Download Assistant | `download-assistant` | Motrix-style download manager: spawns the external `aria2c` binary and controls it over localhost JSON-RPC 2.0; HTTP/HTTPS, Magnet, and `.torrent` tasks with pause/resume/remove, live speed/progress, and the `设置 → 下载助理` preferences tab (`src/apps/download-assistant/DownloadAssistantPanel.tsx`, `src/components/DownloadPreferences.tsx`) | `downloader` | UI + core + MCP (`download_status`, `download_add_uri`) |
-| Intelligence | MCP Server | `mcp-server` | Manage the local MCP Streamable HTTP server on `127.0.0.1:19317/mcp`: start/stop, copy the connection config, and browse the 18 exposed tools (`src/apps/mcp/McpPanel.tsx`) | `mcp` | UI + core implemented (self-managed via `mcp_*` Tauri commands) |
-| Intelligence | 聊天网络 (Chat Network) | `chat-network` | Placeholder for a multi-node / agent chat collaboration network — renders a coming-soon tile (`tag: 即将上线`); no core module yet | — | Placeholder registered in the catalog |
+| Intelligence | MCP Server | `mcp-server` | Manage the local MCP Streamable HTTP server on `127.0.0.1:19317/mcp`: start/stop, copy the connection config, and browse the 23 exposed tools (`src/apps/mcp/McpPanel.tsx`) | `mcp` | UI + core implemented (self-managed via `mcp_*` Tauri commands) |
+| Intelligence | 聊天网络 (Chat Network) | `chat-network` | **Omini Chat Net** — centralized storage & sync hub for Omini Chat: SQLCipher-encrypted database of devices/agents/version history, invite-code pairing, per-agent TCP write locks, multi-hub replication with a Primary Hub, the built-in Fluent 2 web console on `127.0.0.1:19420`, a dedicated diff child window, the global danger-highlighted `DeleteAuthBanner`, and 5 `chatnet_*` MCP tools (`src/apps/chat-network/`) | `chatnet` | UI + core + MCP |
 
 ### Omini Net broadcast convention
 
@@ -138,11 +139,13 @@ single-source `brand.json` registry.
 
 `orion-core::mcp` (`crates/orion-core/src/mcp.rs`) serves the **Model Context Protocol**
 over **Streamable HTTP** on `127.0.0.1:19317/mcp` (loopback only; `DEFAULT_PORT = 19317`).
-It exposes **18 tools** covering all ORION capabilities: `quick_pack`, `batch_unzip`,
+It exposes **23 tools** covering all ORION capabilities: `quick_pack`, `batch_unzip`,
 `unzip_scan_dir`, `file_checksum`, `textconf_format`, `textconf_validate`,
 `textconf_convert`, `qrcode_generate`, `transfer_start`, `transfer_status`,
 `transfer_stop`, `omininet_status`, `omininet_start`, `omininet_stop`, `omininet_scan`,
-`omininet_send`, `download_status`, and `download_add_uri`. Start/stop and status are
+`omininet_send`, `download_status`, `download_add_uri`, `chatnet_status`,
+`chatnet_list_agents`, `chatnet_list_versions`, `chatnet_resolve_conflict`, and
+`chatnet_request_delete`. Start/stop and status are
 driven by the `mcp_status` / `mcp_start` /
 `mcp_stop` Tauri commands from the MCP Server panel (`src/apps/mcp/McpPanel.tsx`,
 Intelligence category) or by the auto-start-MCP setting. An end-to-end loopback test
@@ -181,6 +184,25 @@ data-module shapes are square / rounded / dot / diamond; finder-eye shapes are s
 rounded / circle with an optional independent eye color; the quiet-zone margin is 0–10
 modules (default 4); error correction is L / M / Q / H. Export is SVG (download of the
 generated markup) or PNG (canvas rasterization) from `src/apps/qrcode/QrCodePanel.tsx`.
+
+### Omini Chat Net
+
+The Chat Network app (`crates/orion-core/src/chatnet.rs`, panel in
+`src/apps/chat-network/ChatNetworkPanel.tsx`) implements the Omini Chat Net hub: a
+**SQLCipher-encrypted** SQLite database (devices, agents, append-only sync version
+history) under `~/Documents/Omini Chat/`, invite-code / QR pairing, per-agent TCP write
+locks with heartbeat TTL, and LAN multi-hub replication where one instance is the
+**Primary Hub** / Trusted Source. While running, the hub serves a built-in **Fluent 2
+desktop web console** (offline, Simplified Chinese) at `127.0.0.1:19420` plus the REST
+surface `/api/chatnet/v1/*`. Conflicts open in a **dedicated diff child window**
+(`chatnet_open_diff_window` → `index.html?window=chatnet-diff`, rendered by
+`src/apps/chat-network/DiffWindowView.tsx`) with keep-local / keep-remote / AI-merge
+strategies. Destructive deletes requested via MCP are parked for user approval and shown
+by the global danger-highlighted `src/components/DeleteAuthBanner.tsx` (mounted in
+`src/App.tsx`), recorded as `delete-authorized` after approval. AI-facing MCP tools:
+`chatnet_status`, `chatnet_list_agents`, `chatnet_list_versions`,
+`chatnet_resolve_conflict`, `chatnet_request_delete`. See
+[chat-network.md](chat-network.md).
 
 ### Native platform entry points
 

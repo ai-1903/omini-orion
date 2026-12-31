@@ -94,11 +94,11 @@ export const APPS: AppDef[] = [
   {
     id: "chat-network",
     name: "聊天网络",
-    subtitle: "智能对话与多节点协作网络",
-    description: "即将上线：面向多节点与智能体的聊天协作网络。",
+    subtitle: "Omini Chat 集中式数据中枢与多中心同步",
+    description: "作为 Omini Chat Net 中枢，通过本地 SQLite 管理设备配对、智能体隔离存储、版本冲突处理与多中心同步。",
     category: "intelligence",
     icon: "chat",
-    tag: "即将上线",
+    tag: "中枢",
   },
   {
     id: "download-assistant",

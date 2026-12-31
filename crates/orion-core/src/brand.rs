@@ -42,6 +42,14 @@ pub struct OminiNetBrand {
     pub powered_by_url: String,
 }
 
+/// Omini Chat Net (centralized chat storage & sync hub) identity.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OminiChatNetBrand {
+    pub name: String,
+    pub chat_product_name: String,
+}
+
 /// Brand configuration loaded from `brand.json`.
 #[derive(Debug, Clone, Deserialize)]
 pub struct BrandConfig {
@@ -49,6 +57,8 @@ pub struct BrandConfig {
     pub product: ProductBrand,
     #[serde(rename = "ominiNet")]
     pub omini_net: OminiNetBrand,
+    #[serde(rename = "ominiChatNet")]
+    pub omini_chat_net: OminiChatNetBrand,
 }
 
 static BRAND: OnceLock<BrandConfig> = OnceLock::new();
@@ -93,6 +103,8 @@ mod tests {
             brand.omini_net.powered_by_url,
             "https://github.com/ai-1903/omini-orion"
         );
+        assert_eq!(brand.omini_chat_net.name, "Omini Chat Net");
+        assert_eq!(brand.omini_chat_net.chat_product_name, "Omini Chat");
     }
 
     #[test]

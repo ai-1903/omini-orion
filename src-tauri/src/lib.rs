@@ -5,6 +5,9 @@ mod settings;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use orion_core::chatnet::{
+    self, ChatAgent, ChatHubPeer, ChatInvite, ChatNetStatus, ChatVersion, PendingDeleteAuth,
+};
 use orion_core::checksum::ChecksumResult;
 use orion_core::downloader::DownloadStatus;
 use orion_core::localsend::{
@@ -341,6 +344,124 @@ async fn omininet_respond_incoming(session_id: String, accept: bool) -> Result<(
     localsend::respond_incoming(&session_id, accept).await
 }
 
+// ---------------------------------------------------------------------------
+// Omini Chat Net commands
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+async fn chatnet_status() -> Result<ChatNetStatus> {
+    Ok(chatnet::status().await)
+}
+
+#[tauri::command]
+async fn chatnet_start(port: Option<u16>) -> Result<ChatNetStatus> {
+    chatnet::start(port).await
+}
+
+#[tauri::command]
+async fn chatnet_stop() {
+    chatnet::stop().await
+}
+
+#[tauri::command]
+async fn chatnet_create_invite(kind: String) -> Result<ChatInvite> {
+    chatnet::create_invite(kind).await
+}
+
+#[tauri::command]
+async fn chatnet_pair_hub(ip: String, port: u16, code: String) -> Result<ChatHubPeer> {
+    chatnet::pair_hub(ip, port, code).await
+}
+
+#[tauri::command]
+async fn chatnet_remove_device(device_id: String) -> Result<ChatNetStatus> {
+    chatnet::remove_device(device_id).await
+}
+
+#[tauri::command]
+async fn chatnet_create_agent(
+    name: String,
+    avatar_text: String,
+    avatar_color: String,
+    system_prompt: Option<String>,
+    model_name: Option<String>,
+) -> Result<ChatAgent> {
+    chatnet::create_agent(
+        name,
+        avatar_text,
+        avatar_color,
+        system_prompt,
+        model_name,
+    )
+    .await
+}
+
+#[tauri::command]
+async fn chatnet_update_agent(
+    uuid: String,
+    name: String,
+    system_prompt: String,
+    model_name: String,
+) -> Result<ChatAgent> {
+    chatnet::update_agent(uuid, name, system_prompt, model_name).await
+}
+
+#[tauri::command]
+async fn chatnet_release_lock(agent_uuid: String) -> Result<ChatNetStatus> {
+    chatnet::release_lock(agent_uuid).await
+}
+
+#[tauri::command]
+async fn chatnet_resolve_conflict(version_id: String, strategy: String) -> Result<ChatVersion> {
+    chatnet::resolve_conflict(version_id, strategy).await
+}
+
+#[tauri::command]
+async fn chatnet_set_primary_hub(hub_id: String) -> Result<ChatNetStatus> {
+    chatnet::set_primary_hub(hub_id).await
+}
+
+#[tauri::command]
+async fn chatnet_scan_hubs() -> Result<Vec<ChatHubPeer>> {
+    chatnet::scan_hubs().await
+}
+
+#[tauri::command]
+async fn chatnet_request_delete(
+    agent_uuid: String,
+    target_summary: String,
+    requested_by: String,
+) -> Result<PendingDeleteAuth> {
+    chatnet::request_delete(agent_uuid, target_summary, requested_by).await
+}
+
+#[tauri::command]
+async fn chatnet_respond_delete(request_id: String, approve: bool) -> Result<ChatNetStatus> {
+    chatnet::respond_delete(request_id, approve).await
+}
+
+/// Opens (or focuses) the dedicated side-by-side diff window for a conflict version.
+#[tauri::command]
+fn chatnet_open_diff_window(app: AppHandle, version_id: String) -> Result<()> {
+    let label = format!("chatnet-diff-{version_id}");
+    if let Some(window) = app.get_webview_window(&label) {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+        return Ok(());
+    }
+    let url = tauri::WebviewUrl::App(
+        format!("index.html?window=chatnet-diff&versionId={version_id}").into(),
+    );
+    tauri::WebviewWindowBuilder::new(&app, &label, url)
+        .title("版本冲突对比 — Omini Chat Net")
+        .inner_size(960.0, 640.0)
+        .min_inner_size(720.0, 480.0)
+        .build()
+        .map_err(|err| OrionError::Other(format!("cannot open diff window: {err}")))?;
+    Ok(())
+}
+
 /// Re-applies the Omini Orion Dock icon.
 ///
 /// Switching `NSApplication` between `Accessory` and `Regular` makes AppKit reset the
@@ -438,6 +559,7 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
                     downloader::stop().await;
                     localsend::stop().await;
                     mcp::stop().await;
+                    chatnet::stop().await;
                     transfer::stop();
                     handle.exit(0);
                 });
@@ -532,6 +654,29 @@ fn setup_app_menu(app: &tauri::App) -> tauri::Result<()> {
         _ => {}
     });
     Ok(())
+}
+
+fn setup_chatnet_delete_handler(app_handle: AppHandle) {
+    chatnet::set_delete_request_handler(Arc::new(move |pending: &PendingDeleteAuth| {
+        let _ = app_handle.emit("chatnet-delete-request", pending);
+        let needs_notification = match app_handle.get_webview_window("main") {
+            Some(window) => {
+                !window.is_visible().unwrap_or(false) || !window.is_focused().unwrap_or(false)
+            }
+            None => true,
+        };
+        if needs_notification {
+            let _ = app_handle
+                .notification()
+                .builder()
+                .title("Omini Chat Net 删除授权请求")
+                .body(format!(
+                    "{} 请求删除智能体「{}」：{}。请打开 Omini ORION 决定是否授权。",
+                    pending.requested_by, pending.agent_name, pending.target_summary
+                ))
+                .show();
+        }
+    }));
 }
 
 fn setup_progress_handler(app_handle: AppHandle) {
@@ -633,7 +778,8 @@ pub fn run() {
             }
 
             setup_progress_handler(handle.clone());
-            setup_incoming_handler(handle);
+            setup_incoming_handler(handle.clone());
+            setup_chatnet_delete_handler(handle);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -674,7 +820,22 @@ pub fn run() {
             omininet_set_name,
             omininet_scan,
             omininet_send,
-            omininet_respond_incoming
+            omininet_respond_incoming,
+            chatnet_status,
+            chatnet_start,
+            chatnet_stop,
+            chatnet_create_invite,
+            chatnet_pair_hub,
+            chatnet_remove_device,
+            chatnet_create_agent,
+            chatnet_update_agent,
+            chatnet_release_lock,
+            chatnet_resolve_conflict,
+            chatnet_set_primary_hub,
+            chatnet_scan_hubs,
+            chatnet_request_delete,
+            chatnet_respond_delete,
+            chatnet_open_diff_window
         ])
         .build(tauri::generate_context!())
         .expect("error while building Omini ORION")

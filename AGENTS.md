@@ -16,6 +16,7 @@ full document — details live in [`docs/`](docs/README.md).
 | [docs/conventions.md](docs/conventions.md) | Writing, repo, and commit conventions |
 | [docs/architecture.md](docs/architecture.md) | Stack (Tauri + React + Rust), planned layout, boundaries |
 | [docs/features/app-matrix.md](docs/features/app-matrix.md) | App Matrix home screen and app catalog |
+| [docs/features/chat-network.md](docs/features/chat-network.md) | Omini Chat Net hub: storage, pairing, views, web console, MCP governance |
 | [docs/development.md](docs/development.md) | Prerequisites, commands, how to add an app |
 
 ## Repository layout
@@ -42,9 +43,11 @@ full document — details live in [`docs/`](docs/README.md).
 
 ## Status
 
-First MVP complete **with the MCP Streamable HTTP server** (`127.0.0.1:19317/mcp`, 18
-tools) and the **Download Assistant** (external `aria2c` sidecar over localhost JSON-RPC
-2.0) — see [docs/mvp.md](docs/mvp.md). Not yet built: installable bundles.
+First MVP complete **with the MCP Streamable HTTP server** (`127.0.0.1:19317/mcp`, 23
+tools), the **Download Assistant** (external `aria2c` sidecar over localhost JSON-RPC
+2.0), and **Omini Chat Net** (`chat-network`: SQLCipher hub, web console on
+`127.0.0.1:19420`, diff child window, `DeleteAuthBanner`, 5 MCP tools) — see
+[docs/mvp.md](docs/mvp.md). Not yet built: installable bundles.
 
 ## Rules of thumb
 

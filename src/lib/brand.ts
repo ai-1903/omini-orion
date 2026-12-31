@@ -8,6 +8,7 @@ interface Brand {
     readonly repoUrl: string;
     readonly repoGitUrl: string;
   };
+  readonly ominiChatNet: { readonly name: string; readonly chatProductName: string };
   readonly ominiNet: {
     readonly name: string;
     readonly broadcastPrefix: string;

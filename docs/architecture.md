@@ -3,7 +3,9 @@
 Status: **agreed and implemented** — stack and scope decided 2026-12-31; first MVP
 scaffolded and working (see [mvp.md](mvp.md)); the MCP server is implemented as
 Streamable HTTP on `127.0.0.1:19317/mcp`; the Download Assistant drives an external
-`aria2c` sidecar over localhost JSON-RPC 2.0.
+`aria2c` sidecar over localhost JSON-RPC 2.0; Omini Chat Net is implemented as the
+SQLCipher-backed `chatnet` core module with a built-in web console on
+`127.0.0.1:19420`.
 
 ## Scope
 
@@ -11,7 +13,7 @@ Streamable HTTP on `127.0.0.1:19317/mcp`; the Download Assistant drives an exter
   omni-domain orchestration hub for the things the user needs to run day to day.
 - It **runs an MCP (Model Context Protocol) server for AI**: AI clients connect to ORION
   over MCP and use it as an entry point to the runtime. The MCP server lives in the Rust
-  side (`crates/orion-core/src/mcp.rs`), independent of the UI, and exposes **18 tools**
+  side (`crates/orion-core/src/mcp.rs`), independent of the UI, and exposes **23 tools**
   covering all ORION capabilities.
 - MCP transports: **Streamable HTTP implemented** — the server listens on
   `127.0.0.1:19317/mcp` (loopback only), toggled by the MCP Server panel and the
@@ -57,17 +59,19 @@ Streamable HTTP on `127.0.0.1:19317/mcp`; the Download Assistant drives an exter
 │   ├── assets/logo.svg       # Custom Omini SVG wordmark (brand lockup)
 │   ├── assets/app-icon.png   # App icon source (macOS HIG padded Dock icon)
 │   ├── assets/licenses.json  # Auto-maintained third-party license data (About tab)
-│   ├── components/           # TopNavBar, MegaMenu, HomePage, WelcomeScreen, SettingsPage, DownloadPreferences, DropZone, PathPickerField, Motion, IncomingTransferBanner
+│   ├── components/           # TopNavBar, MegaMenu, HomePage, WelcomeScreen, SettingsPage, DownloadPreferences, DropZone, PathPickerField, Motion, IncomingTransferBanner, DeleteAuthBanner
 │   ├── apps/catalog.ts       # App Matrix catalog
 │   ├── apps/AppIcon.tsx      # App -> Fluent icon mapping
 │   ├── apps/<id>/            # One panel component per app
 │   ├── apps/mcp/McpPanel.tsx # MCP Server panel (Intelligence)
 │   ├── apps/download-assistant/DownloadAssistantPanel.tsx  # Download Assistant (aria2c) panel
 │   ├── apps/file-transfer/OminiNetPanel.tsx  # Omini Net (LocalSend v2) tab of File Transport
+│   ├── apps/chat-network/    # Omini Chat Net panel, Setup, History, diff child window
 │   ├── apps/batch-unzip/FilenameWorkbench.tsx  # Interactive {filename} rule builder
 │   ├── lib/brand.ts          # Frontend consumer of brand.json
 │   ├── lib/hash.ts           # Client-side MD5/SHA-256 for browser preview
 │   ├── lib/downloader.ts     # Download Assistant types + IPC helpers
+│   ├── lib/chatNet.ts        # Omini Chat Net types + IPC helpers
 │   ├── lib/settings.ts       # useSettings() hook over settings_get/settings_update
 │   └── lib/ipc.ts            # invoke() wrapper + error helper
 ├── src-tauri/                # Thin Tauri shell: commands, capabilities, config, icons
@@ -78,7 +82,7 @@ Streamable HTTP on `127.0.0.1:19317/mcp`; the Download Assistant drives an exter
 │   └── src/ (lib.rs, settings.rs)
 ├── crates/orion-core/        # Core engine — pure Rust, no Tauri dependency
 │   ├── Cargo.toml
-│   └── src/ (brand, checksum, downloader, error, localsend, mcp, pack, qrcode, textconf, transfer, unzip)
+│   └── src/ (brand, chatnet, checksum, downloader, error, localsend, mcp, pack, qrcode, textconf, transfer, unzip)
 ├── docs/
 └── Cargo.toml                # Root Cargo workspace: members = ["src-tauri", "crates/orion-core"]
 ```
@@ -90,7 +94,10 @@ Streamable HTTP on `127.0.0.1:19317/mcp`; the Download Assistant drives an exter
   capabilities to AI clients as MCP tools over Streamable HTTP on `127.0.0.1:19317/mcp`;
   it calls the same engine API the UI does. The `downloader` module is the exception to
   pure in-process work: it spawns the external `aria2c` binary and controls it over
-  localhost JSON-RPC 2.0 — aria2 is never linked, keeping the crate MIT-licensed.
+  localhost JSON-RPC 2.0 — aria2 is never linked, keeping the crate MIT-licensed. The
+  `chatnet` module keeps its SQLCipher-encrypted database under the OS Documents folder
+  and serves the hub REST API plus the built-in web console from an in-process HTTP
+  server on `127.0.0.1:19420`.
 - **`src-tauri`** is a thin adapter: exposes `#[tauri::command]` handlers that call into
   `orion-core`, forwards progress via Tauri events, and holds permissions/capabilities.
   It also owns desktop integration: the system tray keeps the app alive after the window
@@ -116,7 +123,7 @@ Streamable HTTP on `127.0.0.1:19317/mcp`; the Download Assistant drives an exter
 
 ## Open questions (after MVP)
 
-- What domains ORION orchestrates next beyond the current eight apps (processes, services,
+- What domains ORION orchestrates next beyond the current nine apps (processes, services,
   AI agents, remote hosts).
 - Frontend state management as the app grows (currently plain React state).
 - Rust toolchain pinning and MSRV.
@@ -130,7 +137,7 @@ Streamable HTTP on `127.0.0.1:19317/mcp`; the Download Assistant drives an exter
 - CLI / headless mode: **not needed** — desktop app + MCP server are enough.
 - MCP transport: **Streamable HTTP on `127.0.0.1:19317/mcp`** (implemented); stdio not
   needed for now.
-- MCP server implementation: **in-process module** `orion-core::mcp` with 18 tools, not an
+- MCP server implementation: **in-process module** `orion-core::mcp` with 23 tools, not an
   `rmcp` sidecar.
 - First UI deliverable: **App Matrix** home screen — see
   [features/app-matrix.md](features/app-matrix.md).

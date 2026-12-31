@@ -21,7 +21,8 @@ use crate::downloader::DownloadSettings;
 use crate::qrcode::QrOptions;
 use crate::unzip::FilenameSliceRule;
 use crate::{
-    OrionError, Result, checksum, downloader, localsend, pack, qrcode, textconf, transfer, unzip,
+    OrionError, Result, chatnet, checksum, downloader, localsend, pack, qrcode, textconf, transfer,
+    unzip,
 };
 
 /// Default loopback port for the MCP endpoint.
@@ -493,6 +494,51 @@ fn tool_catalog() -> Vec<Value> {
                 "required": ["uris"]
             }
         }),
+        json!({
+            "name": "chatnet_status",
+            "description": "Get Omini Chat Net hub status: running state, paired devices, agents, version history, hubs, and pending delete authorizations.",
+            "inputSchema": { "type": "object", "properties": {} }
+        }),
+        json!({
+            "name": "chatnet_list_agents",
+            "description": "List the chat agents stored on the Omini Chat Net hub.",
+            "inputSchema": { "type": "object", "properties": {} }
+        }),
+        json!({
+            "name": "chatnet_list_versions",
+            "description": "List the append-only sync version history of Omini Chat Net, optionally filtered by agent.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "agentUuid": { "type": "string", "description": "Optional agent UUID filter" }
+                }
+            }
+        }),
+        json!({
+            "name": "chatnet_resolve_conflict",
+            "description": "Resolve a version conflict by appending an AI-authored ai_revision version with merged content. History is never mutated in place.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "versionId": { "type": "string", "description": "Conflict version ID to resolve" },
+                    "mergedContent": { "type": "string", "description": "AI-merged content for the new ai_revision version" },
+                    "summary": { "type": "string", "description": "Short summary of the merge" }
+                },
+                "required": ["versionId", "mergedContent", "summary"]
+            }
+        }),
+        json!({
+            "name": "chatnet_request_delete",
+            "description": "Request explicit user authorization to delete a chat agent. Waits up to 120 seconds for approval; approved deletes are appended as a delete_authorized version.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "agentUuid": { "type": "string", "description": "Agent UUID to delete" },
+                    "targetSummary": { "type": "string", "description": "Human-readable summary of what will be deleted" }
+                },
+                "required": ["agentUuid", "targetSummary"]
+            }
+        }),
     ]
 }
 
@@ -736,6 +782,55 @@ async fn call_tool(name: &str, args: Value) -> std::result::Result<String, Strin
                 .await
                 .map_err(|e| e.to_string())
         }
+        "chatnet_status" => {
+            let status = chatnet::status().await;
+            to_json(&status)
+        }
+        "chatnet_list_agents" => {
+            let agents = chatnet::list_agents().await.map_err(|e| e.to_string())?;
+            to_json(&agents)
+        }
+        "chatnet_list_versions" => {
+            let agent_uuid = arg_opt_str(&args, "agentUuid");
+            let versions = chatnet::list_versions(agent_uuid)
+                .await
+                .map_err(|e| e.to_string())?;
+            to_json(&versions)
+        }
+        "chatnet_resolve_conflict" => {
+            let version_id = arg_str(&args, "versionId")?;
+            let merged_content = arg_str(&args, "mergedContent")?;
+            let summary = arg_str(&args, "summary")?;
+            let version = chatnet::resolve_conflict_ai(version_id, merged_content, summary)
+                .await
+                .map_err(|e| e.to_string())?;
+            to_json(&version)
+        }
+        "chatnet_request_delete" => {
+            let agent_uuid = arg_str(&args, "agentUuid")?;
+            let target_summary = arg_str(&args, "targetSummary")?;
+            let decision = chatnet::request_delete_and_wait(
+                agent_uuid,
+                target_summary,
+                "ai:mcp".to_string(),
+                chatnet::DELETE_AUTH_TIMEOUT,
+            )
+            .await
+            .map_err(|e| e.to_string())?;
+            let status = match decision.approved {
+                Some(true) => "authorized",
+                Some(false) => "declined",
+                None => "timeout",
+            };
+            to_json(&json!({
+                "requestId": decision.request.request_id,
+                "agentUuid": decision.request.agent_uuid,
+                "agentName": decision.request.agent_name,
+                "targetSummary": decision.request.target_summary,
+                "authorized": decision.approved == Some(true),
+                "status": status,
+            }))
+        }
         other => Err(format!("unknown tool: {other}")),
     }
 }
@@ -805,8 +900,8 @@ mod tests {
         // Port 0 picks a free ephemeral port so the test never collides with a running app.
         let started = start(Some(0)).await.unwrap();
         assert!(started.running);
-        assert_eq!(started.tool_count, 18);
-        assert_eq!(started.tools.len(), 18);
+        assert_eq!(started.tool_count, 23);
+        assert_eq!(started.tools.len(), 23);
         assert_eq!(started.endpoint, format!("http://127.0.0.1:{}/mcp", started.port));
         let port = started.port;
 
@@ -816,7 +911,7 @@ mod tests {
         let health: Value = serde_json::from_str(&body).unwrap();
         assert_eq!(health["name"], "omini-orion");
         assert_eq!(health["protocolVersion"], "2024-11-05");
-        assert_eq!(health["toolCount"], 18);
+        assert_eq!(health["toolCount"], 23);
 
         // initialize.
         let response = rpc(
@@ -880,6 +975,11 @@ mod tests {
             "omininet_send",
             "download_status",
             "download_add_uri",
+            "chatnet_status",
+            "chatnet_list_agents",
+            "chatnet_list_versions",
+            "chatnet_resolve_conflict",
+            "chatnet_request_delete",
         ] {
             assert!(names.contains(&expected), "missing tool {expected}");
         }

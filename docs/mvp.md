@@ -1,7 +1,7 @@
 # MVP
 
 Status: **first MVP complete + OA Workspace UI refresh + Omini Net + MCP server +
-Download Assistant** (2026-12-31).
+Download Assistant + Omini Chat Net** (2026-12-31).
 
 ## What is in the MVP
 
@@ -12,9 +12,7 @@ with animated Fluent 2 **Mega Menus** (`Omini`, `File`, `Edit`, `Tools`, `Networ
 `Intelligence`), unified drag-and-drop `DropZone` inputs for sources plus
 `PathPickerField` browse fields for output/destination paths, a left-right split
 **Settings & About** page (`src/components/SettingsPage.tsx`) with General,
-**下载助理 (Downloader)**, and About sections, and nine app panels — eight
-implemented plus the `聊天网络` (`chat-network`) placeholder registered under
-**Intelligence**:
+**下载助理 (Downloader)**, and About sections, and nine app panels — all implemented:
 
 | Category | App | What works today |
 | --- | --- | --- |
@@ -26,13 +24,13 @@ implemented plus the `聊天网络` (`chat-network`) placeholder registered unde
 | Tools | QR Code | **QR Studio** (`qrcode_generate`): text, URL, and WiFi (`WIFI:...`) payloads; solid, vertical-gradient, or image-mask foreground; background color or transparent; dot shapes (square/rounded/dot/diamond) and eye shapes (square/rounded/circle) with an independent eye color; quiet-zone margin; L/M/Q/H error correction; export as SVG or PNG |
 | Network | Download Assistant | Motrix-style download manager driven by an external `aria2c` sidecar subprocess controlled over localhost JSON-RPC 2.0 (aria2 never linked, MIT preserved): HTTP/HTTPS + Magnet + `.torrent` tasks with pause/resume/remove, live speed/progress, and preferences (default dir, ask-dir-each-time, concurrency, split, speed limits, proxy, RPC port, custom `aria2c` path) in `设置 → 下载助理`. Binary lookup (`downloader::find_aria2c`) probes a bundled sidecar next to the executable before `PATH`. MCP: `download_status`, `download_add_uri` |
 | Intelligence | MCP Server | Manage the local MCP Streamable HTTP server (`127.0.0.1:19317/mcp`): start/stop, copy the connection config, and view the 18 exposed tools (`src/apps/mcp/McpPanel.tsx`) |
-| Intelligence | 聊天网络 (Chat Network) | Placeholder (`chat-network`, tag `即将上线`) for a multi-node / agent chat collaboration network — catalog only, no core module yet |
+| Intelligence | 聊天网络 (Chat Network) | **Omini Chat Net** — the centralized structured storage & sync hub for Omini Chat clients: SQLCipher-encrypted local database (devices, agents, append-only sync version history), invite-code/QR pairing, per-agent TCP write locks with heartbeat TTL, LAN multi-hub replication with a designated Primary Hub, a built-in Fluent 2 web console on `127.0.0.1:19420`, a dedicated diff child window for conflict resolution, the global danger-highlighted `DeleteAuthBanner` for authorized deletes, and 5 MCP tools (`chatnet_*`). See [features/chat-network.md](features/chat-network.md) |
 
 Under the hood:
 
-- **Core engine** — `crates/orion-core`, pure Rust, 11 modules (`brand`, `checksum`,
-  `downloader`, `error`, `localsend`, `mcp`, `pack`, `qrcode`, `textconf`, `transfer`,
-  `unzip`), unit-tested: **53 passed** (`cargo test -p orion-core`). The `checksum` module streams
+- **Core engine** — `crates/orion-core`, pure Rust, 12 modules (`brand`, `chatnet`,
+  `checksum`, `downloader`, `error`, `localsend`, `mcp`, `pack`, `qrcode`, `textconf`,
+  `transfer`, `unzip`), unit-tested: **57 passed** (`cargo test -p orion-core`). The `checksum` module streams
   files in 64 KiB chunks so large files never load into memory; the `localsend` module
   implements Omini Net (LocalSend v2-compatible discovery, HTTPS transfer, live
   `TransferProgress` reporting, and pending-transfer confirmation); the `pack` module packs
@@ -41,14 +39,18 @@ Under the hood:
   passwords from `{num}` and `{filename}` slice rules; the `downloader` module spawns the
   external `aria2c` binary and drives it over localhost JSON-RPC 2.0 (`aria2.addUri`,
   `aria2.addTorrent`, pause/resume/remove, global stats) while keeping aria2 out of the
-  binary so the crate stays MIT; the `brand` module embeds the
+  binary so the crate stays MIT; the `chatnet` module implements the Omini Chat Net hub —
+  a SQLCipher-encrypted database, invite/pairing flow, per-agent TCP write locks, the
+  append-only version history with conflict detection, multi-hub replication, the REST
+  API, and the built-in Fluent 2 web console on `127.0.0.1:19420`; the `brand` module embeds the
   single-source `brand.json` registry (proper nouns, `repoUrl`, `poweredByUrl`) plus the
   Omini SVG wordmark for the offline share page; the `mcp` module serves the MCP
-  Streamable HTTP endpoint on `127.0.0.1:19317/mcp` with 18 tools covering all ORION
+  Streamable HTTP endpoint on `127.0.0.1:19317/mcp` with 23 tools covering all ORION
   capabilities.
-- **Tauri shell** — `src-tauri`, **38** `#[tauri::command]` adapters (including
+- **Tauri shell** — `src-tauri`, **53** `#[tauri::command]` adapters (including
   `file_checksum`, `unzip_scan_dir`, `qrcode_generate`, the `mcp_*` trio, the eleven
-  `download_*` commands, `settings_get` / `settings_update`, and the seven `omininet_*`
+  `download_*` commands, the fifteen `chatnet_*` commands (ending with
+  `chatnet_open_diff_window`), `settings_get` / `settings_update`, and the seven `omininet_*`
   commands, ending with `omininet_respond_incoming`) calling into `orion-core`; blocking core work is dispatched
   with `tauri::async_runtime::spawn_blocking`. Progress reaches the UI as events
   (`pack-progress`, `omininet-progress`). `tauri-plugin-dialog` is wired in so
@@ -64,8 +66,8 @@ Under the hood:
   `设置…` `⌘,`), Linux File menu (KDE Global Menu compatible), and the tray menu
   (`Omini ORION`, `设置`, `关于`, `退出`).
 - **Licenses** — `src/assets/licenses.json` is auto-maintained by
-  `scripts/generate-licenses.mjs` (npm + cargo packages, including `base64`) and shown on
-  the About tab.
+  `scripts/generate-licenses.mjs` (npm + cargo packages, including `base64` and
+  `rusqlite` / SQLCipher) and shown on the About tab.
 - **UI** — React + TypeScript + Vite, Fluent 2 components (`@fluentui/react-components` v9,
   `@fluentui/react-icons`, Fluent 2 motion primitives), Microsoft Blue `webLightTheme`,
   Simplified Chinese (简体中文) copy in a responsive native desktop layout with the custom
@@ -80,6 +82,10 @@ Under the hood:
 
 1. **Installable bundles** — `pnpm tauri build` bundles for Windows / macOS / Linux and CI
    on all three OSes.
+   - **Packaging `aria2c`:** when building release installers (`pnpm tauri build`),
+     bundle platform-specific `aria2c` binaries via the Tauri `externalBin` option (plus
+     a GPLv2 notice and source link for `aria2c`), so the Download Assistant works out of
+     the box without a manual `aria2c` installation.
 2. **More apps** in the matrix (especially under `Intelligence`).
 3. **Language tooling** — Rust toolchain pinning / MSRV, frontend lint/format.
 

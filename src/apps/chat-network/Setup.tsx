@@ -1,0 +1,136 @@
+import { useEffect, useState } from "react";
+import {
+  Avatar, Badge, Button, Field, Input, Select, Spinner, Tab, TabList, Textarea, Title2, tokens,
+} from "@fluentui/react-components";
+import { ArrowSync20Regular } from "@fluentui/react-icons";
+import { PageEnter } from "../../components/Motion";
+import { chatError, chatnetCreateAgent, chatnetCreateInvite, chatnetPairHub, previewDevice, type ChatHubPeer, type ChatInvite } from "../../lib/chatNet";
+import { isTauri } from "../../lib/ipc";
+import { BRAND } from "../../lib/brand";
+import { Copy, Modal, useStyles } from "./shared";
+
+export function Pair({close, hub, peer, port}: {
+  close: () => void; hub: boolean; peer?: ChatHubPeer; port:number;
+}) {
+  const s = useStyles();
+  const [entering, setEntering] = useState(!!peer);
+  const [ip,setIp] = useState(peer?.ip ?? "");
+  const [remotePort,setPort] = useState(String(peer?.port || port || ""));
+  const [digits,setDigits] = useState("");
+  const [invite,setInvite] = useState<ChatInvite>();
+  const [revision, renew] = useState(0);
+  const [error,setError] = useState("");
+  const [busy,setBusy] = useState(false);
+  const [expired,setExpired] = useState(false);
+  useEffect(() => {
+    if (entering) return;
+    let active = true;
+    let expiry: number;
+    setInvite(undefined);
+    setExpired(false);
+    setError("");
+    const timer = window.setTimeout(async () => {
+      try {
+        const result = await chatnetCreateInvite(hub ? "hub" : "device");
+        if (!active) return;
+        setInvite(result);
+        expiry = window.setTimeout(() => setExpired(true), Math.max(0,result.expiresAtMs-Date.now()));
+      } catch (e) { if (active) setError(chatError(e)); }
+    },0);
+    return () => { active=false; clearTimeout(timer); clearTimeout(expiry); };
+  },[hub,entering,revision]);
+
+  async function pair() {
+    setBusy(true);
+    setError("");
+    try {
+      await chatnetPairHub(ip.trim(),Number(remotePort),digits);
+      close();
+    } catch (e) { setError(chatError(e)); setBusy(false); }
+  }
+
+  return <Modal title={hub ? "配对中枢" : "添加设备"} close={close}>
+    {hub && <TabList selectedValue={entering ? "enter" : "show"}
+      onTabSelect={(_,d) => {setError(""); setEntering(d.value==="enter");}}>
+      <Tab disabled={busy} value="show">展示配对码</Tab>
+      <Tab disabled={busy} value="enter">输入配对码</Tab>
+    </TabList>}
+    <PageEnter key={String(entering)}>
+      <div style={{display:"grid",gap:16,paddingBlock:16,justifyItems:entering ? "stretch" : "center"}}>
+        {entering ? <form className={s.stack} onSubmit={e => {e.preventDefault(); void pair();}}>
+          <Field label="对方中枢的 IP 地址" required><Input value={ip} onChange={(_,d) => setIp(d.value)}/></Field>
+          <Field label="端口" required><Input type="number" min={1} max={65535} value={remotePort} onChange={(_,d) => setPort(d.value)}/></Field>
+          <Field label="对方中枢的 6 位配对码" required>
+            <Input input={{inputMode:"numeric"}} value={digits} onChange={(_,d) => setDigits(d.value.replace(/\D/g,"").slice(0,6))}/>
+          </Field>
+          <Button type="submit" appearance="primary" disabled={busy || !ip.trim() || !remotePort || digits.length!==6}>
+            {busy ? "正在配对…" : "连接配对"}
+          </Button>
+        </form> : <>
+          {expired ? <span role="status">邀请码已过期，请刷新。</span> : invite ? <>
+            <img width={204} height={204} alt="配对二维码" src={"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(invite.qrSvg)}/>
+            <div className={s.row}>
+              <Title2 style={{fontFamily:tokens.fontFamilyMonospace,letterSpacing:3}}>{invite.code}</Title2>
+              <Copy key={invite.code} label="复制邀请码" value={invite.code}/>
+            </div>
+            <span>{hub ? `在另一台 ${BRAND.product.name} 上输入本机 IP 地址、端口（${port}）和配对码。` :
+              `在 ${BRAND.ominiChatNet.chatProductName} 客户端输入邀请码或扫描二维码。`}</span>
+            <span>有效期至 {new Date(invite.expiresAtMs).toLocaleTimeString("zh-CN")}</span>
+            {!isTauri() && <Button onClick={async () => {
+              if (hub) await chatnetPairHub("192.168.1.53",port,invite.code);
+              else previewDevice();
+              close();
+            }}>{hub ? "模拟其他中枢加入" : "模拟客户端扫码配对"}</Button>}
+          </> : !error && <Spinner label="正在生成邀请码…"/>}
+          <Button icon={<ArrowSync20Regular/>} onClick={() => renew(n => n+1)}>刷新邀请码</Button>
+        </>}
+        {error && <span role="alert" className={s.dangerIcon}>{error}</span>}
+        {!isTauri() && <Badge color="informative" appearance="tint">仅供预览，无法实际配对</Badge>}
+      </div>
+    </PageEnter>
+  </Modal>;
+}
+
+const colors = {blue:"蓝色", teal:"青色", purple:"紫色", cranberry:"莓红色", pumpkin:"橙色"};
+type Color = keyof typeof colors;
+export function avatarColor(color:string): Color {
+  return Object.hasOwn(colors,color) ? color as Color : "blue";
+}
+
+export function CreateAgent({close}: {close: () => void}) {
+  const [systemPrompt,setPrompt] = useState("");
+  const [modelName,setModel] = useState("");
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState("");
+  const s = useStyles();
+  const [name, rename] = useState("");
+  const [letters, setLetters] = useState("");
+  const [color, recolor] = useState<Color>("blue");
+  const initials = letters.trim() || [...name.trim()].slice(0,2).join("");
+  return <Modal title="新建智能体" close={close} actions={<>
+    <Button onClick={close}>取消</Button>
+    <Button appearance="primary" form="create-agent" type="submit" disabled={busy || !name.trim()}>创建</Button>
+  </>}>
+    <form id="create-agent" className={s.stack} onSubmit={async event => {
+      event.preventDefault();
+      if (!name.trim() || busy) return;
+      setBusy(true);
+      try {
+        await chatnetCreateAgent({name:name.trim(),avatarText:initials,avatarColor:color,systemPrompt,modelName:modelName.trim()});
+        close();
+      } catch (e) { setError(chatError(e)); setBusy(false); }
+    }}>
+      <Avatar size={56} name={name} initials={initials || undefined} color={color}/>
+      <Field label="智能体名称" required><Input maxLength={32} value={name} onChange={(_,d) => rename(d.value)}/></Field>
+      <Field label="头像缩写"><Input placeholder="默认取名称前两个字" maxLength={2} value={letters} onChange={(_,d) => setLetters(d.value)}/></Field>
+      <Field label="头像颜色" hint="创建后将自动分配 UUID 和独立存储空间。">
+        <Select value={color} onChange={(_,d) => recolor(d.value as Color)}>
+          {Object.entries(colors).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
+        </Select>
+      </Field>
+      <Field label="系统提示词（可选）"><Textarea value={systemPrompt} onChange={(_,d) => setPrompt(d.value)}/></Field>
+      <Field label="模型名称（可选）"><Input value={modelName} onChange={(_,d) => setModel(d.value)}/></Field>
+      {error && <span role="alert" className={s.dangerIcon}>{error}</span>}
+    </form>
+  </Modal>;
+}

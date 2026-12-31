@@ -4,6 +4,7 @@
 //! (`src-tauri`) and the MCP server are thin adapters over these functions.
 
 pub mod brand;
+pub mod chatnet;
 pub mod checksum;
 pub mod downloader;
 pub mod error;
