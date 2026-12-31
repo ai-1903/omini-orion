@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Omini ORION",
+  "productName": "Omini Orion",
   "version": "0.1.0",
   "identifier": "com.omini.orion",
   "build": {
@@ -12,11 +12,13 @@
   "app": {
     "windows": [
       {
-        "title": "Omini ORION",
+        "title": "Omini Orion",
         "width": 1120,
         "height": 780,
         "minWidth": 720,
-        "minHeight": 520
+        "minHeight": 520,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true
       }
     ],
     "security": {

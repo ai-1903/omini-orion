@@ -1,3 +1,4 @@
+import { isTauri } from "@tauri-apps/api/core";
 import { BRAND } from "../lib/brand";
 import logo from "../assets/logo.svg";
 import {
@@ -220,9 +221,16 @@ export default function TopNavBar({
   onSelectApp,
 }: TopNavBarProps) {
   const styles = useStyles();
+  const isMacDesktop =
+    isTauri() && typeof navigator !== "undefined" && /Mac/i.test(navigator.userAgent || navigator.platform);
 
   return (
-    <header className={styles.bar} role="banner">
+    <header
+      className={styles.bar}
+      role="banner"
+      data-tauri-drag-region
+      style={isMacDesktop ? { paddingLeft: "78px" } : undefined}
+    >
       <div className={styles.leftGroup}>
         <Tooltip content={`${BRAND.org.name} 菜单 — 全部服务`} relationship="label" positioning="below">
           <button

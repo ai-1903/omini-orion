@@ -292,7 +292,7 @@ fn format_bytes(bytes: u64) -> String {
 }
 
 fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
-    let open_item = MenuItemBuilder::with_id("tray_open", "Omini ORION")
+    let open_item = MenuItemBuilder::with_id("tray_open", "Omini Orion")
         .build(app)?;
     let settings_item = MenuItemBuilder::with_id("tray_settings", "设置").build(app)?;
     let about_item = MenuItemBuilder::with_id("tray_about", "关于").build(app)?;
@@ -307,7 +307,7 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
 
     let mut builder = TrayIconBuilder::new()
         .menu(&menu)
-        .tooltip("Omini ORION")
+        .tooltip("Omini Orion")
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "tray_open" => show_main_window(app),
@@ -353,9 +353,9 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
 fn setup_app_menu(app: &tauri::App) -> tauri::Result<()> {
     #[cfg(target_os = "macos")]
     let menu = {
-        let app_submenu = SubmenuBuilder::new(app, "Omini ORION")
+        let app_submenu = SubmenuBuilder::new(app, "Omini Orion")
             .item(
-                &MenuItemBuilder::with_id("menu_about", "关于 Omini ORION").build(app)?,
+                &MenuItemBuilder::with_id("menu_about", "关于 Omini Orion").build(app)?,
             )
             .separator()
             .item(
@@ -396,7 +396,7 @@ fn setup_app_menu(app: &tauri::App) -> tauri::Result<()> {
                     .build(app)?,
             )
             .item(
-                &MenuItemBuilder::with_id("menu_about", "关于 Omini ORION").build(app)?,
+                &MenuItemBuilder::with_id("menu_about", "关于 Omini Orion").build(app)?,
             )
             .separator()
             .item(&PredefinedMenuItem::quit(app, None)?)
