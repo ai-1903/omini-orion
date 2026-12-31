@@ -1,6 +1,6 @@
 # MVP
 
-Status: **first MVP complete + OA Workspace UI refresh** (2026-12-31).
+Status: **first MVP complete + OA Workspace UI refresh + Omini Net** (2026-12-31).
 
 ## What is in the MVP
 
@@ -11,7 +11,7 @@ drag-and-drop `DropZone` path pickers, and six app panels:
 
 | Category | App | What works today |
 | --- | --- | --- |
-| Network | File Transport | Share a folder over the local network via HTTP; shows the URL and a QR code; start/stop |
+| Network | File Transport | Two modes in one panel: **Omini Net** — LocalSend v2-compatible peer discovery and HTTPS send/receive, broadcasting the `Omini Net | <name>` alias (defaults to the detected local IPv4), with incoming receives confirmed through a pending-transfer prompt (`IncomingTransferBanner`); and **HTTP Web Share + QR code** — share a folder over the local network with a URL and QR code, backed by a Fluent 2-style offline page (9-dot + Omini SVG lockup, `文件` menu with `文件目录` / `保存全部` via `GET /download-all` `.zip`, `帮助` view with a `Powered by Omini Net` link). Start/stop, peer scan, file send, and a receive log |
 | File | Quick Pack | Pack one or more files/folders into a `.tar.gz` archive |
 | File | Batch Unzip | Unzip every `.zip` in a folder, trying `XXX{num}` passwords over a `from`–`to` range |
 | File | File Checksum | Drag/select a file to compute MD5 & SHA-256 and live-compare against an expected hash (streaming Rust `checksum` module via `file_checksum`; `src/lib/hash.ts` browser preview) |
@@ -20,13 +20,22 @@ drag-and-drop `DropZone` path pickers, and six app panels:
 
 Under the hood:
 
-- **Core engine** — `crates/orion-core`, pure Rust, 6 modules (`transfer`, `pack`, `unzip`,
-  `textconf`, `qrcode`, `checksum`), unit-tested: **13 passed** (`cargo test -p orion-core`).
-  The `checksum` module streams files in 64 KiB chunks so large files never load into memory.
-- **Tauri shell** — `src-tauri`, **12** `#[tauri::command]` adapters (including
-  `file_checksum`) calling into `orion-core`; blocking core work is dispatched with
-  `tauri::async_runtime::spawn_blocking`. `tauri-plugin-dialog` is wired in so `DropZone`
-  click actions open native OS file/folder pickers (browser fallback still works).
+- **Core engine** — `crates/orion-core`, pure Rust, 9 modules (`brand`, `checksum`,
+  `error`, `localsend`, `pack`, `qrcode`, `textconf`, `transfer`, `unzip`), unit-tested:
+  **25 passed** (`cargo test -p orion-core`). The `checksum` module streams files in 64
+  KiB chunks so large files never load into memory; the `localsend` module implements
+  Omini Net (LocalSend v2-compatible discovery, HTTPS transfer, and pending-transfer
+  confirmation); the `brand` module embeds the single-source `brand.json` registry
+  (proper nouns, `repoUrl`, `poweredByUrl`) plus the Omini SVG wordmark for the offline
+  share page.
+- **Tauri shell** — `src-tauri`, **19** `#[tauri::command]` adapters (including
+  `file_checksum` and the seven `omininet_*` commands, ending with
+  `omininet_respond_incoming`) calling into `orion-core`; blocking core work is dispatched
+  with `tauri::async_runtime::spawn_blocking`. `tauri-plugin-dialog` is wired in so
+  `DropZone` click actions open native OS file/folder pickers (browser fallback still
+  works), `tauri-plugin-notification` (capability `notification:default`) raises native OS
+  notifications, the system tray keeps the app running after the window closes, and on
+  macOS `RunEvent::Reopen` brings the main window back from the Dock.
 - **UI** — React + TypeScript + Vite, Fluent 2 components (`@fluentui/react-components` v9,
   `@fluentui/react-icons`, Fluent 2 motion primitives), Microsoft Blue `webLightTheme`,
   Simplified Chinese (简体中文) copy in a responsive native desktop layout with the custom

@@ -1,0 +1,132 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
+import { call, errorText, isTauri } from "./ipc";
+
+export interface PendingTransferFile {
+  id: string;
+  file_name: string;
+  size: number;
+  file_type: string;
+}
+
+export interface PendingTransfer {
+  session_id: string;
+  from_alias: string;
+  from_ip: string;
+  from_device_model: string | null;
+  files: PendingTransferFile[];
+  total_size: number;
+  created_at_ms: number;
+}
+
+export interface OminiNetPeer {
+  fingerprint: string;
+  alias: string;
+  ip: string;
+  port: number;
+  protocol: string;
+  device_model: string | null;
+  device_type: string | null;
+  last_seen_ms: number;
+}
+
+export interface ReceivedFileRecord {
+  file_name: string;
+  saved_path: string;
+  size: number;
+  from_alias: string;
+  received_at_ms: number;
+}
+
+export interface OminiNetStatus {
+  running: boolean;
+  local_ip: string;
+  custom_name: string;
+  broadcast_alias: string;
+  port: number;
+  protocol: string;
+  save_dir: string;
+  fingerprint: string;
+  peers: OminiNetPeer[];
+  pending: PendingTransfer[];
+  received: ReceivedFileRecord[];
+}
+
+export function formatSize(bytes: number) {
+  const index = Math.min(4, Math.floor(Math.log(Math.max(1, bytes)) / Math.log(1024)));
+  return `${Number((bytes / 1024 ** index).toFixed(2))} ${["字节", "KB", "MB", "GB", "TB"][index]}`;
+}
+
+export type OminiNet = ReturnType<typeof useOminiNet>;
+
+export function useOminiNet() {
+  const [status, update] = useState<OminiNetStatus | null>(null);
+  const [early, setEarly] = useState<PendingTransfer[]>([]);
+  const [syncError, setSyncError] = useState("");
+  const revision = useRef(0);
+
+  // Invalidate snapshots started before a command or incoming event.
+  const setStatus = useCallback((next: React.SetStateAction<OminiNetStatus | null>) => {
+    revision.current++;
+    update(next);
+    setSyncError("");
+  }, []);
+
+  const fetching = useRef(false);
+  const refresh = useCallback(async () => {
+    if (fetching.current) return;
+    fetching.current = true;
+    const current = revision.current;
+    try {
+      const next = await call<OminiNetStatus>("omininet_status");
+      if (current === revision.current) {
+        setStatus(next);
+        setEarly([]);
+      }
+    } catch (e) {
+      if (current === revision.current) setSyncError(`无法获取互传状态：${errorText(e)}`);
+    } finally {
+      fetching.current = false;
+    }
+  }, [setStatus]);
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    let disposed = false;
+    const listener = listen<PendingTransfer>("omininet-incoming", ({ payload }) => {
+      if (disposed) return;
+      revision.current++;
+      setEarly((items) => items.some(item => item.session_id === payload.session_id)
+        ? items : [...items, payload]);
+      void refresh();
+    }).catch(() => undefined);
+    // Read after registration to cover requests arriving during startup.
+    void listener.then(() => { if (!disposed) void refresh(); });
+    window.addEventListener("focus", refresh);
+    return () => {
+      disposed = true;
+      revision.current++;
+      void listener.then(stop => stop?.());
+      window.removeEventListener("focus", refresh);
+    };
+  }, [refresh]);
+
+  const polling = status?.running !== false || early.length > 0;
+  useEffect(() => {
+    if (!isTauri() || !polling) return;
+    const timer = window.setInterval(refresh, 2500);
+    return () => window.clearInterval(timer);
+  }, [polling, refresh]);
+
+  async function respond(sessionId: string, accept: boolean) {
+    await call<void>("omininet_respond_incoming", { sessionId, accept });
+    const keep = (item: PendingTransfer) => item.session_id !== sessionId;
+    setEarly(items => items.filter(keep));
+    setStatus(prev => prev && { ...prev, pending: prev.pending.filter(keep) });
+  }
+
+  const requests = new Map<string, PendingTransfer>();
+  for (const item of [...(status?.pending ?? []), ...early]) requests.set(item.session_id, item);
+  const pending = [...requests.values()].sort((a, b) => a.created_at_ms - b.created_at_ms);
+  return { status, setStatus, syncError, pending, respond };
+}

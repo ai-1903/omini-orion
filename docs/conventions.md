@@ -14,6 +14,11 @@
   `docs/`. Keep them short; put the detail in a document under `docs/`.
 - Every new document in `docs/` must be listed in [`docs/README.md`](README.md).
 - Use **Omini ORION** in prose; use the full name once on first mention per document.
+- **Brand registry:** proper nouns (`Omini`, `Omini ORION`, standalone brand
+  `Omini Net`) and URLs (`repoUrl`, `poweredByUrl`) come from the single-source
+  `brand.json` at the repo root — consumed by `crates/orion-core/src/brand.rs`
+  (compile-time embed) and `src/lib/brand.ts`. Do not hard-code these strings elsewhere;
+  add new brand facts to `brand.json` instead.
 
 ## Repository
 

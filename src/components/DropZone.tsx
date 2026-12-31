@@ -27,6 +27,7 @@ import { RevealPresence, StaggerItem } from "./Motion";
 
 export interface DropZoneProps {
   /** Label shown above the drop zone. */
+  scopedDrop?: boolean;
   label: string;
   /** Hint text displayed inside the drop target. */
   hint?: string;
@@ -180,6 +181,7 @@ const useStyles = makeStyles({
 });
 
 export default function DropZone({
+  scopedDrop = false,
   label,
   hint,
   mode = "file",
@@ -191,6 +193,7 @@ export default function DropZone({
   manualPlaceholder,
 }: DropZoneProps) {
   const styles = useStyles();
+  const target = useRef<HTMLDivElement>(null);
   const inputId = useId();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [dragOver, setDragOver] = useState(false);
@@ -223,6 +226,14 @@ export default function DropZone({
       .then(({ getCurrentWebview }) =>
         getCurrentWebview().onDragDropEvent((event) => {
           if (cancelled) return;
+          if (scopedDrop && event.payload.type !== "leave") {
+            const { x, y } = event.payload.position;
+            const hit = document.elementFromPoint(x / window.devicePixelRatio, y / window.devicePixelRatio);
+            if (!target.current?.contains(hit)) {
+              setDragOver(false);
+              return;
+            }
+          }
           if (event.payload.type === "over") {
             setDragOver(true);
           } else if (event.payload.type === "leave") {
@@ -250,7 +261,7 @@ export default function DropZone({
       unlisten?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [multiple, paths]);
+  }, [multiple, paths, scopedDrop]);
 
   function applyPaths(next: string[]) {
     const cleaned = next.filter(Boolean);
@@ -382,6 +393,7 @@ export default function DropZone({
       />
 
       <div
+        ref={target}
         role="button"
         tabIndex={0}
         aria-label={label}

@@ -1,3 +1,4 @@
+import { BRAND } from "../lib/brand";
 import logo from "../assets/logo.svg";
 import {
   Button,
@@ -24,7 +25,7 @@ export interface TopNavBarProps {
   /** Currently active app id, or null when on the OA Welcome Home. */
   activeApp: AppId | null;
   /** Active local transfer URL, if File Transport is currently running. */
-  activeTransferUrl: string | null;
+  transferSummary: string | null;
   onToggleMenu: (menu: TopMenuId) => void;
   onGoHome: () => void;
   onSelectApp: (id: AppId) => void;
@@ -206,7 +207,7 @@ const useStyles = makeStyles({
 export default function TopNavBar({
   openMenu,
   activeApp,
-  activeTransferUrl,
+  transferSummary,
   onToggleMenu,
   onGoHome,
   onSelectApp,
@@ -216,10 +217,10 @@ export default function TopNavBar({
   return (
     <header className={styles.bar} role="banner">
       <div className={styles.leftGroup}>
-        <Tooltip content="Omini 菜单 — 全部服务" relationship="label" positioning="below">
+        <Tooltip content={`${BRAND.org.name} 菜单 — 全部服务`} relationship="label" positioning="below">
           <button
             type="button"
-            aria-label="Omini 菜单 — 全部服务"
+            aria-label={`${BRAND.org.name} 菜单 — 全部服务`}
             aria-expanded={openMenu === "omini"}
             className={mergeClasses(
               styles.ominiButton,
@@ -235,10 +236,10 @@ export default function TopNavBar({
           type="button"
           className={styles.brandTitle}
           onClick={onGoHome}
-          title="返回 Omini ORION 工作台"
+          title={`返回 ${BRAND.product.name} 工作台`}
         >
-          <img className={styles.wordmark} src={logo} alt="Omini" width={64} height={24} />
-          <span>ORION</span>
+          <img className={styles.wordmark} src={logo} alt={BRAND.org.name} width={64} height={24} />
+          <span>{BRAND.product.name.replace(`${BRAND.org.name} `, "")}</span>
         </button>
 
         <span className={styles.divider} aria-hidden="true" />
@@ -266,16 +267,16 @@ export default function TopNavBar({
       </div>
 
       <div className={styles.rightGroup}>
-        {activeTransferUrl && (
+        {transferSummary && (
           <button
             type="button"
             className={styles.livePill}
             onClick={() => onSelectApp("file-transfer")}
-            title={`正在共享 ${activeTransferUrl}`}
+            title={`局域网传输 · ${transferSummary}`}
           >
             <span className={styles.liveDot} />
             <Text size={200} style={{ color: "inherit" }}>
-              共享中
+              传输服务已开启
             </Text>
           </button>
         )}

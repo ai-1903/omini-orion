@@ -28,7 +28,7 @@ import { isTauri } from "../lib/ipc";
 import { PageEnter, StaggerItem } from "./Motion";
 
 export interface HomePageProps {
-  activeTransferUrl: string | null;
+  transferSummary: string | null;
   onSelectApp: (id: AppId) => void;
   onOpenMenu: (menu: TopMenuId) => void;
 }
@@ -195,7 +195,7 @@ function getFormattedDate(): string {
 }
 
 export default function HomePage({
-  activeTransferUrl,
+  transferSummary,
   onSelectApp,
   onOpenMenu,
 }: HomePageProps) {
@@ -272,13 +272,13 @@ export default function HomePage({
                   局域网传输
                 </Caption1>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <Subtitle1>{activeTransferUrl ? "共享中" : "未共享"}</Subtitle1>
+                  <Subtitle1>{transferSummary ? "运行中" : "未启动"}</Subtitle1>
                   <Badge
                     appearance="tint"
-                    color={activeTransferUrl ? "success" : "informative"}
+                    color={transferSummary ? "success" : "informative"}
                     size="small"
                   >
-                    {activeTransferUrl ? "在线" : "空闲"}
+                    {transferSummary ? "在线" : "空闲"}
                   </Badge>
                 </div>
                 <Caption1
@@ -289,7 +289,7 @@ export default function HomePage({
                     whiteSpace: "nowrap",
                   }}
                 >
-                  {activeTransferUrl ?? "点击共享文件夹"}
+                  {transferSummary ?? "点击互传文件或开启网页共享"}
                 </Caption1>
               </div>
             </Card>

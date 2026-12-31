@@ -22,12 +22,16 @@
 ## Where things live
 
 ```
+brand.json           Single-source brand registry (consumed by orion-core and src/lib/brand.ts)
 src/                  React + TypeScript UI (App Matrix home screen in src/App.tsx)
 src/apps/AppIcon.tsx  Maps each app to a Fluent icon (@fluentui/react-icons)
 src/apps/catalog.ts   App Matrix catalog — add new apps here
 src/apps/<id>/        Each app's panel component
+src/apps/file-transfer/OminiNetPanel.tsx  Omini Net (LocalSend v2) tab of File Transport
+src/components/IncomingTransferBanner.tsx  Global Omini Net receive confirmation banner
 src-tauri/            Tauri shell: commands in src/lib.rs, config in tauri.conf.json
-crates/orion-core/    Core engine modules (checksum, pack, unzip, textconf, qrcode, transfer)
+crates/orion-core/    Core engine modules (brand, checksum, error, localsend, pack,
+                      qrcode, textconf, transfer, unzip)
 docs/                 Project documentation
 ```
 

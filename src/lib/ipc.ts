@@ -1,3 +1,4 @@
+import { BRAND } from "./brand";
 import { invoke } from "@tauri-apps/api/core";
 
 /** True when running inside the Tauri webview (not a plain browser tab). */
@@ -6,7 +7,7 @@ export const isTauri = () =>
 
 export async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   if (!isTauri()) {
-    throw new Error("请在 Omini ORION 桌面版中执行此操作。");
+    throw new Error(`请在 ${BRAND.product.name} 桌面版中执行此操作。`);
   }
   return invoke<T>(cmd, args);
 }

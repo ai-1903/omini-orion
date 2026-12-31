@@ -1,0 +1,17 @@
+{
+  "org": {
+    "name": "Omini"
+  },
+  "product": {
+    "name": "Omini ORION",
+    "fullName": "Omini Omni-domain Runtime & Intelligent Orchestration Nexus",
+    "repoUrl": "https://github.com/ai-1903/omini-orion",
+    "repoGitUrl": "https://github.com/ai-1903/omini-orion.git"
+  },
+  "ominiNet": {
+    "name": "Omini Net",
+    "broadcastPrefix": "Omini Net | ",
+    "poweredByText": "Powered by Omini Net",
+    "poweredByUrl": "https://github.com/ai-1903/omini-orion"
+  }
+}

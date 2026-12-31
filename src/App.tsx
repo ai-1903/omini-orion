@@ -13,6 +13,8 @@ import { ArrowLeft20Regular } from "@fluentui/react-icons";
 import { APPS, MENU_CATEGORIES } from "./apps/catalog";
 import type { AppId, TopMenuId } from "./apps/types";
 import AppIcon from "./apps/AppIcon";
+import { useOminiNet } from "./lib/ominiNet";
+import IncomingTransferBanner from "./components/IncomingTransferBanner";
 import FileTransferPanel from "./apps/file-transfer/FileTransferPanel";
 import QuickPackPanel from "./apps/quick-pack/QuickPackPanel";
 import BatchUnzipPanel from "./apps/batch-unzip/BatchUnzipPanel";
@@ -83,8 +85,7 @@ const useStyles = makeStyles({
 
 function Panel({ id }: { id: AppId }) {
   switch (id) {
-    case "file-transfer":
-      return <FileTransferPanel />;
+
     case "quick-pack":
       return <QuickPackPanel />;
     case "batch-unzip":
@@ -104,12 +105,17 @@ export default function App() {
   const [openMenu, setOpenMenu] = useState<TopMenuId | null>(null);
   const [activeTransferUrl, setActiveTransferUrl] = useState<string | null>(null);
 
-  // Poll live File Transport status once on mount and whenever returning to Home.
+  const service = useOminiNet();
+  const alias = service.status?.running ? service.status.broadcast_alias : null;
+  const transferSummary = [alias, activeTransferUrl].filter(Boolean).join(" · ") || null;
+
   useEffect(() => {
-    if (!isTauri()) return;
+    if (!isTauri() || active === "file-transfer") return;
+    let cancelled = false;
     call<TransferStatus | null>("transfer_status")
-      .then((info) => setActiveTransferUrl(info?.url ?? null))
-      .catch(() => setActiveTransferUrl(null));
+      .then((info) => { if (!cancelled) setActiveTransferUrl(info?.url ?? null); })
+      .catch(() => { if (!cancelled) setActiveTransferUrl(null); });
+    return () => { cancelled = true; };
   }, [active]);
 
   const app = APPS.find((a) => a.id === active) ?? null;
@@ -136,11 +142,13 @@ export default function App() {
       <TopNavBar
         openMenu={openMenu}
         activeApp={active}
-        activeTransferUrl={activeTransferUrl}
+        transferSummary={transferSummary}
         onToggleMenu={handleToggleMenu}
         onGoHome={handleGoHome}
         onSelectApp={handleSelectApp}
       />
+
+      <IncomingTransferBanner pending={service.pending} respond={service.respond} />
 
       <MegaMenu
         openMenu={openMenu}
@@ -183,13 +191,17 @@ export default function App() {
             </div>
 
             <Card appearance="outline" className={styles.panelCard}>
-              <Panel id={app.id} />
+              {app.id === "file-transfer" ? (
+                <FileTransferPanel service={service} onUrl={setActiveTransferUrl} />
+              ) : (
+                <Panel id={app.id} />
+              )}
             </Card>
           </main>
         </PageEnter>
       ) : (
         <HomePage
-          activeTransferUrl={activeTransferUrl}
+          transferSummary={transferSummary}
           onSelectApp={handleSelectApp}
           onOpenMenu={setOpenMenu}
         />

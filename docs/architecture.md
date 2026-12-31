@@ -39,16 +39,19 @@ built yet.
 
 ```
 .
+├── brand.json               # Single-source brand registry (proper nouns, repoUrl, poweredByUrl)
 ├── package.json              # Frontend deps and scripts (Vite + React + Tauri CLI), pnpm-managed
 ├── pnpm-lock.yaml
 ├── index.html                # Vite entry
 ├── vite.config.ts / tsconfig.json
 ├── src/                      # React + TypeScript UI (responsive desktop shell)
 │   ├── assets/logo.svg       # Custom Omini SVG wordmark (brand lockup)
-│   ├── components/           # TopNavBar, MegaMenu, HomePage, DropZone, Motion
+│   ├── components/           # TopNavBar, MegaMenu, HomePage, DropZone, Motion, IncomingTransferBanner
 │   ├── apps/catalog.ts       # App Matrix catalog
 │   ├── apps/AppIcon.tsx      # App -> Fluent icon mapping
 │   ├── apps/<id>/            # One panel component per app
+│   ├── apps/file-transfer/OminiNetPanel.tsx  # Omini Net (LocalSend v2) tab of File Transport
+│   ├── lib/brand.ts          # Frontend consumer of brand.json
 │   ├── lib/hash.ts           # Client-side MD5/SHA-256 for browser preview
 │   └── lib/ipc.ts            # invoke() wrapper + error helper
 ├── src-tauri/                # Thin Tauri shell: commands, capabilities, config, icons
@@ -58,7 +61,7 @@ built yet.
 │   └── src/
 ├── crates/orion-core/        # Core engine — pure Rust, no Tauri dependency
 │   ├── Cargo.toml
-│   └── src/ (checksum, error, pack, qrcode, textconf, transfer, unzip)
+│   └── src/ (brand, checksum, error, localsend, pack, qrcode, textconf, transfer, unzip)
 ├── docs/
 └── Cargo.toml                # Root Cargo workspace: members = ["src-tauri", "crates/orion-core"]
 ```
@@ -70,6 +73,10 @@ built yet.
   to AI clients as MCP tools; it calls the same engine API the UI does.
 - **`src-tauri`** is a thin adapter: exposes `#[tauri::command]` handlers that call into
   `orion-core`, forwards progress via Tauri events, and holds permissions/capabilities.
+  It also owns desktop integration: the system tray keeps the app alive after the window
+  closes, macOS `RunEvent::Reopen` re-shows the main window from the Dock, and
+  `tauri-plugin-notification` raises native OS notifications (capability
+  `notification:default`).
 - **`src/` (React)** is presentation only: invokes commands and subscribes to events through
   `@tauri-apps/api`; no business logic.
 

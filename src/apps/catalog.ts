@@ -1,8 +1,9 @@
+import { BRAND } from "../lib/brand";
 import type { AppDef, MenuCategoryDef } from "./types";
 
 /**
  * Top-bar menu categories in order: File, Edit, Tools, Network, Intelligence.
- * The Omini Menu (brand icon) sits to the left of these and opens the all-services overview.
+ * The brand menu (brand icon) sits to the left of these and opens the all-services overview.
  */
 export const MENU_CATEGORIES: MenuCategoryDef[] = [
   {
@@ -85,10 +86,10 @@ export const APPS: AppDef[] = [
   {
     id: "file-transfer",
     name: "局域网传输",
-    subtitle: "通过局域网 HTTP 共享目录",
-    description: "通过局域网 HTTP 共享目录",
+    subtitle: `${BRAND.ominiNet.name} 互传与 HTTP 扫码共享`,
+    description: `使用 ${BRAND.ominiNet.name} 互传文件（兼容 LocalSend 协议），或通过 HTTP 二维码共享文件夹。`,
     category: "network",
     icon: "transfer",
-    tag: "HTTP",
+    tag: "局域网",
   },
 ];

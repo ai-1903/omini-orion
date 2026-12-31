@@ -1,6 +1,9 @@
+import { BRAND } from "../../lib/brand";
+import type { OminiNet } from "../../lib/ominiNet";
 import { useEffect, useState } from "react";
-import { Button, Field, Input, Text, tokens } from "@fluentui/react-components";
+import { Button, Field, Input, Tab, TabList, Text, tokens } from "@fluentui/react-components";
 import { Play24Regular, Stop24Regular } from "@fluentui/react-icons";
+import OminiNetPanel from "./OminiNetPanel";
 import DropZone from "../../components/DropZone";
 import { RevealPresence } from "../../components/Motion";
 import { call, errorText, isTauri } from "../../lib/ipc";
@@ -12,12 +15,33 @@ interface TransferInfo {
   qr_svg: string;
 }
 
-export default function FileTransferPanel() {
+type StatusHandler = (value: string | null) => void;
+
+export default function FileTransferPanel({ service, onUrl }: {
+  service: OminiNet;
+  onUrl: StatusHandler;
+}) {
+  const [net, setNet] = useState(true);
+  return (
+    <>
+      <TabList selectedValue={net ? "net" : "web"} onTabSelect={(_, data) => setNet(data.value === "net")}>
+        <Tab value="net">{BRAND.ominiNet.name} 互传</Tab>
+        <Tab value="web">网页共享</Tab>
+      </TabList>
+      <div hidden={!net}><OminiNetPanel {...service} /></div>
+      <div hidden={net}><WebShare onUrl={onUrl} /></div>
+    </>
+  );
+}
+
+function WebShare({ onUrl }: { onUrl: StatusHandler }) {
   const [dirs, setDirs] = useState<string[]>([]);
   const [port, setPort] = useState("");
   const [info, setInfo] = useState<TransferInfo | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => onUrl(info?.url ?? null), [info, onUrl]);
 
   const dir = dirs[0] ?? "";
 
@@ -58,7 +82,7 @@ export default function FileTransferPanel() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <DropZone
+      <DropZone scopedDrop
         label="共享文件夹"
         hint="同一局域网内的设备可通过 HTTP 访问此文件夹"
         mode="folder"
