@@ -1,41 +1,23 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code when working in this repository.
+Claude Code entry point for this repository. This file is an index only — the full
+documentation lives in [`docs/`](docs/README.md). Shared agent guidance is in
+[`AGENTS.md`](AGENTS.md).
 
 ## Project
 
 **Omini ORION** — *Omini Omni-domain Runtime & Intelligent Orchestration Nexus*.
 
-Omini ORION is an omni-domain runtime and orchestration layer: a nexus for intelligent
-orchestration across domains. This project is in early development and is not yet an
-installable package. The name is used as both:
+## Start here
 
-- **Omini ORION** — short name, used in docs, issues, and code identifiers
-- **Omini Omni-domain Runtime & Intelligent Orchestration Nexus** — full expansion
+| Document | What it covers |
+| --- | --- |
+| [AGENTS.md](AGENTS.md) | Agent index, layout, rules of thumb |
+| [docs/overview.md](docs/overview.md) | Project identity, names, current status |
+| [docs/conventions.md](docs/conventions.md) | Writing, repo, and commit conventions |
 
-## Status
+## Reminder
 
-Greenfield / pre-alpha. There is no source code, language, or toolchain chosen yet.
-Update this file as decisions are made (language, package manager, test runner, directory
-layout, CI) so it stays accurate.
-
-## Repository layout
-
-```
-.
-├── README.md   # Project name and overview
-└── CLAUDE.md   # This file
-```
-
-Add directories here as the project takes shape.
-
-## Conventions
-
-- Use **Omini ORION** in user-facing prose; use the full expansion once on first mention
-  per document.
-- Commit messages: imperative mood, short subject line (≤ 72 chars), body when useful.
-- Do not commit secrets, credentials, `.env` files, or build artifacts.
-
-## Common commands
-
-None yet — no build, test, or lint tooling exists. Document commands here as they are added.
+- Do not grow this file into a full document. Add detail to `docs/` and link it from the
+  table above.
+- No build, test, or lint commands exist yet; document them in `docs/` when tooling is added.
