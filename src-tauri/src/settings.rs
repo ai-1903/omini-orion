@@ -21,6 +21,8 @@ pub struct AppSettings {
     pub auto_start_mcp: bool,
     #[serde(default)]
     pub last_seen_version: String,
+    #[serde(default)]
+    pub downloader: orion_core::downloader::DownloadSettings,
 }
 
 /// In-memory copy of `hide_dock_in_background`, read by window lifecycle handlers.

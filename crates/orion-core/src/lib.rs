@@ -5,6 +5,7 @@
 
 pub mod brand;
 pub mod checksum;
+pub mod downloader;
 pub mod error;
 pub mod localsend;
 pub mod mcp;

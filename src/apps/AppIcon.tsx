@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import {
+  ArrowDownload24Regular,
   ArrowUpload24Regular,
   Archive24Regular,
   FolderZip24Regular,
@@ -11,6 +12,7 @@ import {
 import type { IconName } from "./types";
 
 const ICONS: Record<IconName, ReactElement> = {
+  download: <ArrowDownload24Regular />,
   transfer: <ArrowUpload24Regular />,
   pack: <Archive24Regular />,
   unzip: <FolderZip24Regular />,

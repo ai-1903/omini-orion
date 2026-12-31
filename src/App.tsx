@@ -17,12 +17,13 @@ import { useOminiNet } from "./lib/ominiNet";
 import IncomingTransferBanner from "./components/IncomingTransferBanner";
 import { listen } from "@tauri-apps/api/event";
 import WelcomeScreen from "./components/WelcomeScreen";
-import { useSettings } from "./lib/settings";
+import { useSettings, type SettingsSection } from "./lib/settings";
 import TopNavBar from "./components/TopNavBar";
 import MegaMenu from "./components/MegaMenu";
 import { PageEnter } from "./components/Motion";
 import { call, isTauri } from "./lib/ipc";
 
+const DownloadAssistantPanel = lazy(() => import("./apps/download-assistant/DownloadAssistantPanel"));
 const FileTransferPanel = lazy(() => import("./apps/file-transfer/FileTransferPanel"));
 const QuickPackPanel = lazy(() => import("./apps/quick-pack/QuickPackPanel"));
 const BatchUnzipPanel = lazy(() => import("./apps/batch-unzip/BatchUnzipPanel"));
@@ -39,11 +40,18 @@ interface TransferStatus {
 
 const useStyles = makeStyles({
   shell: {
-    minHeight: "100vh",
+    height: "100vh",
+    overflow: "hidden",
     display: "flex",
     flexDirection: "column",
     backgroundColor: tokens.colorNeutralBackground2,
     color: tokens.colorNeutralForeground1,
+  },
+  content: {
+    flex: 1,
+    minHeight: 0,
+    overflowY: "auto",
+    overscrollBehavior: "contain",
   },
   appWorkspace: {
     flex: 1,
@@ -115,7 +123,7 @@ export default function App() {
 
   const preferences = useSettings();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<"general" | "about">("general");
+  const [settingsTab, setSettingsTab] = useState<SettingsSection>("general");
   const [welcomeOverride, setWelcomeOverride] = useState<boolean>();
   const service = useOminiNet();
   const alias = service.status?.running ? service.status.broadcast_alias : null;
@@ -151,7 +159,7 @@ export default function App() {
     setOpenMenu(null);
   }
 
-  const openSettings = useCallback((section: "general" | "about") => {
+  const openSettings = useCallback((section: SettingsSection) => {
     setSettingsTab(section);
     setActive(null);
     setOpenMenu(null);
@@ -161,7 +169,7 @@ export default function App() {
   useEffect(() => {
     if (!isTauri()) return;
     const subscription = listen<string>("navigate-settings", (event) => {
-      openSettings(event.payload === "about" ? "about" : "general");
+      openSettings(event.payload === "about" || event.payload === "downloader" ? event.payload : "general");
       setWelcomeOverride(false);
     });
     return () => { void subscription.then((unlisten) => unlisten()); };
@@ -172,12 +180,18 @@ export default function App() {
     return error ? <Button onClick={preferences.retry}>{error}</Button> : null;
   }
   if (welcomeOverride ?? (data.version !== data.settings.lastSeenVersion)) {
-    return <WelcomeScreen saving={saving} error={error} onStart={async () => {
-      if (await save({ lastSeenVersion: data.version })) {
-        setWelcomeOverride(false);
-        handleGoHome();
-      }
-    }} />;
+    return (
+      <div className={styles.shell}>
+        <div className={styles.content}>
+          <WelcomeScreen saving={saving} error={error} onStart={async () => {
+            if (await save({ lastSeenVersion: data.version })) {
+              setWelcomeOverride(false);
+              handleGoHome();
+            }
+          }} />
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -203,66 +217,70 @@ export default function App() {
         onClose={() => setOpenMenu(null)}
       />
 
-      <Suspense fallback={<Caption1>正在加载…</Caption1>}>
-        {settingsOpen ? (
-          <PageEnter>
-            <main className={styles.appWorkspace}>
-              <div className={styles.appHeaderRow}>
-                <Title2>设置</Title2>
-                <Button appearance="subtle" icon={<ArrowLeft20Regular />} onClick={handleGoHome}>返回工作台</Button>
-              </div>
-              <SettingsPage section={settingsTab} onSectionChange={setSettingsTab} {...data} saving={saving} error={error} save={save} onReplay={() => setWelcomeOverride(true)} />
-            </main>
-          </PageEnter>
-        ) : app ? (
-          <PageEnter key={app.id}>
-            <main className={styles.appWorkspace}>
-              <div className={styles.appHeaderRow}>
-                <div className={styles.appIdentity}>
-                  <div className={styles.appIconCard}>
-                    <AppIcon name={app.icon} size={22} />
-                  </div>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <Title2>{app.name}</Title2>
-                      {appCategory && (
-                        <Badge appearance="tint" color="brand" size="small">
-                          {appCategory}
-                        </Badge>
-                      )}
+      <div className={styles.content}>
+        <Suspense fallback={<Caption1>正在加载…</Caption1>}>
+          {settingsOpen ? (
+            <PageEnter>
+              <main className={styles.appWorkspace}>
+                <div className={styles.appHeaderRow}>
+                  <Title2>设置</Title2>
+                  <Button appearance="subtle" icon={<ArrowLeft20Regular />} onClick={handleGoHome}>返回工作台</Button>
+                </div>
+                <SettingsPage section={settingsTab} onSectionChange={setSettingsTab} {...data} saving={saving} error={error} save={save} onReplay={() => setWelcomeOverride(true)} />
+              </main>
+            </PageEnter>
+          ) : app ? (
+            <PageEnter key={app.id}>
+              <main className={styles.appWorkspace}>
+                <div className={styles.appHeaderRow}>
+                  <div className={styles.appIdentity}>
+                    <div className={styles.appIconCard}>
+                      <AppIcon name={app.icon} size={22} />
                     </div>
-                    <Caption1 style={{ color: tokens.colorNeutralForeground3 }}>
-                      {app.description}
-                    </Caption1>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <Title2>{app.name}</Title2>
+                        {appCategory && (
+                          <Badge appearance="tint" color="brand" size="small">
+                            {appCategory}
+                          </Badge>
+                        )}
+                      </div>
+                      <Caption1 style={{ color: tokens.colorNeutralForeground3 }}>
+                        {app.description}
+                      </Caption1>
+                    </div>
                   </div>
+
+                  <Button
+                    appearance="subtle"
+                    icon={<ArrowLeft20Regular />}
+                    onClick={handleGoHome}
+                  >
+                    返回工作台
+                  </Button>
                 </div>
 
-                <Button
-                  appearance="subtle"
-                  icon={<ArrowLeft20Regular />}
-                  onClick={handleGoHome}
-                >
-                  返回工作台
-                </Button>
-              </div>
-
-              <Card appearance="outline" className={styles.panelCard} style={app.id === "qrcode" ? { overflow: "visible" } : undefined}>
-                {app.id === "file-transfer" ? (
-                  <FileTransferPanel service={service} onUrl={setActiveTransferUrl} />
-                ) : (
-                  <Panel id={app.id} />
-                )}
-              </Card>
-            </main>
-          </PageEnter>
-        ) : (
-          <HomePage
-            transferSummary={transferSummary}
-            onSelectApp={handleSelectApp}
-            onOpenMenu={setOpenMenu}
-          />
-        )}
-      </Suspense>
+                <Card appearance="outline" className={styles.panelCard} style={app.id === "qrcode" ? { overflow: "visible" } : undefined}>
+                  {app.id === "download-assistant" ? (
+                    <DownloadAssistantPanel settings={data.settings.downloader} onSettings={() => openSettings("downloader")} />
+                  ) : app.id === "file-transfer" ? (
+                    <FileTransferPanel service={service} onUrl={setActiveTransferUrl} />
+                  ) : (
+                    <Panel id={app.id} />
+                  )}
+                </Card>
+              </main>
+            </PageEnter>
+          ) : (
+            <HomePage
+              transferSummary={transferSummary}
+              onSelectApp={handleSelectApp}
+              onOpenMenu={setOpenMenu}
+            />
+          )}
+        </Suspense>
+      </div>
     </div>
   );
 }

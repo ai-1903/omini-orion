@@ -3,11 +3,12 @@ import {
   Badge, Button, Caption1, Card, Input, Link, Subtitle1, Switch, Tab, TabList,
   Text, Title3, makeStyles, tokens,
 } from "@fluentui/react-components";
-import { Info20Regular, Search20Regular, Settings20Regular } from "@fluentui/react-icons";
+import { ArrowDownload20Regular, Info20Regular, Search20Regular, Settings20Regular } from "@fluentui/react-icons";
 import icon from "../assets/app-icon.png";
 import { packages } from "../assets/licenses.json";
 import { BRAND } from "../lib/brand";
-import type { AppSettings } from "../lib/settings";
+import DownloadPreferences from "./DownloadPreferences";
+import type { AppSettings, SettingsSection } from "../lib/settings";
 import { PageEnter } from "./Motion";
 
 const options = [
@@ -80,8 +81,8 @@ function About({ version }: { version: string }) {
 }
 
 interface Props {
-  section: "general" | "about";
-  onSectionChange: (section: "general" | "about") => void;
+  section: SettingsSection;
+  onSectionChange: (section: SettingsSection) => void;
   version: string;
   settings: AppSettings;
   saving: boolean;
@@ -95,13 +96,16 @@ export default function SettingsPage({ section, onSectionChange, version, settin
   return (
     <div className={styles.layout}>
       <TabList vertical className={styles.nav} selectedValue={section}
-        onTabSelect={(_, d) => onSectionChange(d.value === "about" ? "about" : "general")}>
+        onTabSelect={(_, d) => onSectionChange(d.value === "about" || d.value === "downloader" ? d.value : "general")}>
         <Tab value="general" icon={<Settings20Regular />}>通用</Tab>
+        <Tab value="downloader" icon={<ArrowDownload20Regular />}>下载助理</Tab>
         <Tab value="about" icon={<Info20Regular />}>关于</Tab>
       </TabList>
       <PageEnter key={section}>
         <div>
-          {section === "about" ? <About version={version} /> : (
+          {section === "downloader" ? (
+            <DownloadPreferences settings={settings.downloader} saving={saving} error={error} save={save} />
+          ) : section === "about" ? <About version={version} /> : (
             <Card className={styles.card}>
               <Subtitle1>通用</Subtitle1>
               {options.map(([key, title, description]) => (

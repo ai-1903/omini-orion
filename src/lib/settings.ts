@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
 import { version as previewVersion } from "../../package.json";
 import { call, isTauri } from "./ipc";
+import type { DownloadSettings } from "./downloader";
+
+export type SettingsSection = "general" | "downloader" | "about";
 
 export interface AppSettings {
+  downloader: DownloadSettings;
   autoStartSilent: boolean;
   hideDockInBackground: boolean;
   autoStartOmininet: boolean;
@@ -12,6 +16,12 @@ export interface AppSettings {
 
 const key = "orion.settings";
 const defaults: AppSettings = {
+  downloader: {
+    defaultDir: "", askDirEachTime: false, maxConcurrentDownloads: 5,
+    maxConnectionPerServer: 16, split: 16, maxOverallDownloadLimit: "0",
+    maxOverallUploadLimit: "0", continueDownload: true, autoRename: true,
+    rpcPort: 16800, aria2Path: "", userAgent: "", proxy: "",
+  },
   autoStartSilent: false,
   hideDockInBackground: false,
   autoStartOmininet: false,
@@ -19,15 +29,19 @@ const defaults: AppSettings = {
   lastSeenVersion: "",
 };
 
+function normalize(settings: AppSettings): AppSettings {
+  return { ...defaults, ...settings, downloader: { ...defaults.downloader, ...settings.downloader } };
+}
+
 async function load() {
   if (!isTauri()) {
     const settings: AppSettings = { ...defaults, ...JSON.parse(localStorage.getItem(key) ?? "{}") };
-    return { settings, version: previewVersion };
+    return { settings: normalize(settings), version: previewVersion };
   }
   const [settings, version] = await Promise.all([
     call<AppSettings>("settings_get"), call<string>("app_version"),
   ]);
-  return { settings, version };
+  return { settings: normalize(settings), version };
 }
 
 export function useSettings() {
@@ -55,7 +69,7 @@ export function useSettings() {
       let settings = { ...data.settings, ...change };
       if (isTauri()) settings = await call<AppSettings>("settings_update", { settings });
       else localStorage.setItem(key, JSON.stringify(settings));
-      setData({ ...data, settings });
+      setData({ ...data, settings: normalize(settings) });
       return true;
     } catch {
       setError("设置未能保存，请重试。");

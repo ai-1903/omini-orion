@@ -10,6 +10,20 @@
       #root {
         height: 100%;
         margin: 0;
+        overflow: hidden;
+      }
+      body {
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      input,
+      textarea,
+      code,
+      pre,
+      [contenteditable="true"],
+      [data-selectable="true"] {
+        -webkit-user-select: text;
+        user-select: text;
       }
     </style>
   </head>

@@ -1,4 +1,5 @@
 export type AppId =
+  | "download-assistant"
   | "file-transfer"
   | "quick-pack"
   | "batch-unzip"
@@ -19,6 +20,7 @@ export type MenuCategoryId =
 export type TopMenuId = "omini" | MenuCategoryId;
 
 export type IconName =
+  | "download"
   | "transfer"
   | "pack"
   | "unzip"

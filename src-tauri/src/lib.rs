@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use orion_core::checksum::ChecksumResult;
+use orion_core::downloader::DownloadStatus;
 use orion_core::localsend::{
     self, OminiNetPeer, OminiNetSendResult, OminiNetStatus, TransferProgress,
 };
@@ -15,7 +16,9 @@ use orion_core::qrcode::QrOptions;
 use orion_core::textconf::DocFormat;
 use orion_core::transfer::TransferInfo;
 use orion_core::unzip::{FilenameSliceRule, UnzipOutcome, UnzipScanResult};
-use orion_core::{OrionError, Result, checksum, mcp, pack, qrcode, textconf, transfer, unzip};
+use orion_core::{
+    OrionError, Result, checksum, downloader, mcp, pack, qrcode, textconf, transfer, unzip,
+};
 use settings::AppSettings;
 use serde::Serialize;
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
@@ -149,6 +152,77 @@ fn mcp_status() -> McpStatus {
 }
 
 #[tauri::command]
+async fn download_status(app: AppHandle) -> Result<DownloadStatus> {
+    let settings = settings::load(&app);
+    Ok(downloader::status(&settings.downloader).await)
+}
+
+#[tauri::command]
+async fn download_start_engine(app: AppHandle) -> Result<DownloadStatus> {
+    let settings = settings::load(&app);
+    downloader::start(&settings.downloader).await
+}
+
+#[tauri::command]
+async fn download_stop_engine() {
+    downloader::stop().await
+}
+
+#[tauri::command]
+async fn download_add_uri(
+    app: AppHandle,
+    uris: Vec<String>,
+    dir: Option<String>,
+    out: Option<String>,
+    headers: Option<Vec<String>>,
+    user_agent: Option<String>,
+    split: Option<u32>,
+) -> Result<String> {
+    let settings = settings::load(&app);
+    downloader::add_uri(uris, dir, out, headers, user_agent, split, &settings.downloader).await
+}
+
+#[tauri::command]
+async fn download_add_torrent(
+    app: AppHandle,
+    torrent_path: String,
+    dir: Option<String>,
+) -> Result<String> {
+    let settings = settings::load(&app);
+    downloader::add_torrent(&PathBuf::from(torrent_path), dir, &settings.downloader).await
+}
+
+#[tauri::command]
+async fn download_pause(gid: String) -> Result<()> {
+    downloader::pause(&gid).await
+}
+
+#[tauri::command]
+async fn download_resume(gid: String) -> Result<()> {
+    downloader::resume(&gid).await
+}
+
+#[tauri::command]
+async fn download_remove(gid: String) -> Result<()> {
+    downloader::remove(&gid).await
+}
+
+#[tauri::command]
+async fn download_pause_all() -> Result<()> {
+    downloader::pause_all().await
+}
+
+#[tauri::command]
+async fn download_resume_all() -> Result<()> {
+    downloader::resume_all().await
+}
+
+#[tauri::command]
+async fn download_purge_stopped() -> Result<()> {
+    downloader::purge_stopped().await
+}
+
+#[tauri::command]
 async fn mcp_start(port: Option<u16>) -> Result<McpStatus> {
     mcp::start(port).await
 }
@@ -164,9 +238,12 @@ fn settings_get(app: AppHandle) -> Result<AppSettings> {
 }
 
 #[tauri::command]
-fn settings_update(app: AppHandle, settings: AppSettings) -> Result<AppSettings> {
+async fn settings_update(app: AppHandle, settings: AppSettings) -> Result<AppSettings> {
     settings::save(&app, &settings)?;
     settings::set_hide_dock_in_background(settings.hide_dock_in_background);
+
+    // Push downloader settings to a running aria2 engine (no-op when stopped).
+    let _ = downloader::apply_settings(&settings.downloader).await;
 
     // Sync OS autostart. Failures (e.g. sandboxed or dev environments) are ignored so
     // that saving the settings itself never fails.
@@ -322,6 +399,7 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
             "tray_quit" => {
                 let handle = app.clone();
                 tauri::async_runtime::spawn(async move {
+                    downloader::stop().await;
                     localsend::stop().await;
                     mcp::stop().await;
                     transfer::stop();
@@ -531,6 +609,17 @@ pub fn run() {
             mcp_status,
             mcp_start,
             mcp_stop,
+            download_status,
+            download_start_engine,
+            download_stop_engine,
+            download_add_uri,
+            download_add_torrent,
+            download_pause,
+            download_resume,
+            download_remove,
+            download_pause_all,
+            download_resume_all,
+            download_purge_stopped,
             settings_get,
             settings_update,
             app_version,

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T06:37:46.169Z",
+  "generatedAt": "2026-12-31T11:33:57.475Z",
   "packages": [
     {
       "name": "axum",
@@ -8,6 +8,14 @@
       "license": "MIT",
       "description": "HTTP routing and request handling library that focuses on ergonomics and modularity",
       "url": "https://github.com/tokio-rs/axum"
+    },
+    {
+      "name": "base64",
+      "version": "0.22.1",
+      "ecosystem": "cargo",
+      "license": "MIT OR Apache-2.0",
+      "description": "encodes and decodes base64 as bytes or utf8",
+      "url": "https://github.com/marshallpierce/rust-base64"
     },
     {
       "name": "dirs",

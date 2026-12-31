@@ -8,7 +8,8 @@ and Rust.
 
 ## Status
 
-**First MVP complete, including the local MCP server.** Seven apps work today:
+**First MVP complete, including the local MCP server and the Download Assistant.**
+Eight apps work today:
 
 - **File Transport** — Omini Net peer-to-peer transfer plus HTTP folder share with a QR link
 - **Quick Pack** — pack files/folders into `.tar.gz`
@@ -16,7 +17,8 @@ and Rust.
 - **File Checksum** — compute and compare MD5 / SHA-256
 - **JSON / YAML** — view, edit, format, validate, convert
 - **QR Code** — styled QR Studio (text / URL / WiFi) with SVG and PNG export
-- **MCP Server** — Streamable HTTP on `127.0.0.1:19317/mcp`, 16 tools for AI clients
+- **Download Assistant** — Motrix-style downloads over an external `aria2c` sidecar (HTTP/HTTPS, Magnet, `.torrent`)
+- **MCP Server** — Streamable HTTP on `127.0.0.1:19317/mcp`, 18 tools for AI clients
 
 Not yet built: installable bundles.
 

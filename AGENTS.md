@@ -42,8 +42,9 @@ full document — details live in [`docs/`](docs/README.md).
 
 ## Status
 
-First MVP complete **with the MCP Streamable HTTP server** (`127.0.0.1:19317/mcp`, 16
-tools) — see [docs/mvp.md](docs/mvp.md). Not yet built: installable bundles.
+First MVP complete **with the MCP Streamable HTTP server** (`127.0.0.1:19317/mcp`, 18
+tools) and the **Download Assistant** (external `aria2c` sidecar over localhost JSON-RPC
+2.0) — see [docs/mvp.md](docs/mvp.md). Not yet built: installable bundles.
 
 ## Rules of thumb
 

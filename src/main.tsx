@@ -1,9 +1,37 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { FluentProvider, webLightTheme } from "@fluentui/react-components";
+import { isTauri } from "@tauri-apps/api/core";
+
 const App = React.lazy(() => import("./App"));
 
 document.documentElement.lang = "zh-CN";
+
+if (isTauri()) {
+  const controller = new AbortController();
+  const { signal } = controller;
+  const selectable = 'input, textarea, code, pre, [contenteditable="true"], [data-selectable="true"]';
+
+  window.addEventListener("keydown", (event) => {
+    const key = event.key.toLowerCase();
+    const shortcut = event.metaKey || event.ctrlKey;
+    const find = key === "f" && !(document.activeElement instanceof HTMLTextAreaElement);
+    if (event.key === "F5" || (shortcut && (find || ["r", "p", "+", "=", "-", "_", "0"].includes(key)))) {
+      event.preventDefault();
+    }
+  }, { signal });
+
+  window.addEventListener("wheel", (event) => {
+    if (event.ctrlKey) event.preventDefault();
+  }, { passive: false, signal });
+
+  window.addEventListener("contextmenu", (event) => {
+    if (event.target instanceof Element && event.target.closest(selectable)) return;
+    if (!window.getSelection()?.toString()) event.preventDefault();
+  }, { signal });
+
+  import.meta.hot?.dispose(() => controller.abort());
+}
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

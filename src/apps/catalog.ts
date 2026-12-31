@@ -24,7 +24,7 @@ export const MENU_CATEGORIES: MenuCategoryDef[] = [
   {
     id: "network",
     label: "网络",
-    description: "在局域网内共享文件和服务",
+    description: "管理下载任务，在局域网内共享文件和服务",
   },
   {
     id: "intelligence",
@@ -90,6 +90,15 @@ export const APPS: AppDef[] = [
     description: "管理本地 MCP 服务，复制连接配置并查看可用工具",
     category: "intelligence",
     icon: "mcp",
+  },
+  {
+    id: "download-assistant",
+    name: "Download Assistant",
+    subtitle: "多线程高速下载与种子任务管理",
+    description: "参考 Motrix 的 aria2 下载引擎，支持 HTTP/HTTPS、磁力链接与 .torrent 种子任务管理。",
+    category: "network",
+    icon: "download",
+    tag: "aria2",
   },
   {
     id: "file-transfer",

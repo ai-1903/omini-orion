@@ -1,12 +1,13 @@
 # App Matrix & Workspace Shell
 
-Status: **UI shell refreshed + Omini Net + MCP server added (2026-12-31)** — first-launch /
-version-update Welcome screen, Azure-style top menu bar with animated mega menus, split
-Settings & About page, `DropZone` + `PathPickerField` inputs, live Omini Net transfer
-progress, Quick Pack tar options, Batch Unzip filename workbench, QR Studio styling, and
-the local MCP Streamable HTTP server. All ten core modules are implemented in
-`orion-core` (44 unit tests, 27 Tauri commands, 7 apps, 16 MCP tools). See
-[../mvp.md](../mvp.md).
+Status: **UI shell refreshed + Omini Net + MCP server + Download Assistant added
+(2026-12-31)** — first-launch / version-update Welcome screen, Azure-style top menu bar
+with animated mega menus, split Settings & About page (General / 下载助理 / About),
+`DropZone` + `PathPickerField` inputs, live Omini Net transfer progress, Quick Pack tar
+options, Batch Unzip filename workbench, QR Studio styling, the Motrix-style Download
+Assistant over an external `aria2c` sidecar, and the local MCP Streamable HTTP server.
+All eleven core modules are implemented in `orion-core` (53 unit tests, 38 Tauri
+commands, 8 apps, 18 MCP tools). See [../mvp.md](../mvp.md).
 
 ## Workspace Layout
 
@@ -47,11 +48,23 @@ the local MCP Streamable HTTP server. All ten core modules are implemented in
 7. **Settings & About (`src/components/SettingsPage.tsx`):**
    Left-right split page opened from the native menus/tray (`设置` / `设置…` `⌘,`).
    General side: silent autostart (`tauri-plugin-autostart`), macOS background hide-Dock
-   (`ActivationPolicy::Accessory`), auto-start Omini Net, auto-start MCP. About side:
+   (`ActivationPolicy::Accessory`), auto-start Omini Net, auto-start MCP. **下载助理
+   (Downloader)** side (`src/components/DownloadPreferences.tsx`): default download
+   directory, ask-directory-each-time, max concurrent downloads, per-task split,
+   download/upload speed limits, proxy, user agent, RPC port, and a custom `aria2c`
+   executable path (auto-detected when empty). About side:
    version info and the third-party license list from `src/assets/licenses.json`
    (auto-maintained by `scripts/generate-licenses.mjs`). Preferences persist through
    `settings_get` / `settings_update` into `src-tauri/src/settings.rs`
    (`settings.json` in the app config directory).
+8. **Native desktop shell:** the header/titlebar is strictly pinned while the content
+   region scrolls independently (`100vh` shell with `overflow: hidden` in
+   `src/App.tsx`); UI chrome is non-selectable (`user-select: none` on non-input
+   elements in `index.html`, re-enabled for `input` / `textarea` / `code` / `pre` /
+   editable regions); and in Tauri desktop mode `src/main.tsx` disables browser-only
+   shortcuts — reload (F5 / Ctrl+R), zoom (Ctrl +/−/0), print (Ctrl+P), Find (Ctrl/Cmd+F
+   outside textareas), Ctrl+wheel zoom, and the context menu outside editable content —
+   while text selection inside editable areas keeps working.
 
 Every app in the matrix follows the same four-layer pattern:
 
@@ -72,7 +85,8 @@ Every app in the matrix follows the same four-layer pattern:
 | Edit | JSON / YAML | `json-yaml` | View, edit, format, validate, and convert JSON and YAML | `textconf` | UI + core + MCP |
 | Tools | QR Code | `qrcode` | **QR Studio** — text, URL, and WiFi (`WIFI:...`) payloads; solid / vertical-gradient / image-mask foreground; background color or transparent; dot shapes (square/rounded/dot/diamond) and eye shapes (square/rounded/circle) with independent eye color; quiet-zone margin; L/M/Q/H error correction; SVG and PNG export | `qrcode` | UI + core + MCP (`qrcode_generate`) |
 | Network | File Transport | `file-transfer` | Two tabs: **Omini Net** peer-to-peer transfer (LocalSend v2 discovery + HTTPS send/receive, live progress/speed card, incoming receives confirmed by the global `IncomingTransferBanner`, panel in `src/apps/file-transfer/OminiNetPanel.tsx`) and **HTTP Web Share** folder sharing with a QR link | `transfer`, `localsend` | UI + core + MCP |
-| Intelligence | MCP Server | `mcp-server` | Manage the local MCP Streamable HTTP server on `127.0.0.1:19317/mcp`: start/stop, copy the connection config, and browse the 16 exposed tools (`src/apps/mcp/McpPanel.tsx`) | `mcp` | UI + core implemented (self-managed via `mcp_*` Tauri commands) |
+| Network | Download Assistant | `download-assistant` | Motrix-style download manager: spawns the external `aria2c` binary and controls it over localhost JSON-RPC 2.0; HTTP/HTTPS, Magnet, and `.torrent` tasks with pause/resume/remove, live speed/progress, and the `设置 → 下载助理` preferences tab (`src/apps/download-assistant/DownloadAssistantPanel.tsx`, `src/components/DownloadPreferences.tsx`) | `downloader` | UI + core + MCP (`download_status`, `download_add_uri`) |
+| Intelligence | MCP Server | `mcp-server` | Manage the local MCP Streamable HTTP server on `127.0.0.1:19317/mcp`: start/stop, copy the connection config, and browse the 18 exposed tools (`src/apps/mcp/McpPanel.tsx`) | `mcp` | UI + core implemented (self-managed via `mcp_*` Tauri commands) |
 
 ### Omini Net broadcast convention
 
@@ -122,14 +136,35 @@ single-source `brand.json` registry.
 
 `orion-core::mcp` (`crates/orion-core/src/mcp.rs`) serves the **Model Context Protocol**
 over **Streamable HTTP** on `127.0.0.1:19317/mcp` (loopback only; `DEFAULT_PORT = 19317`).
-It exposes **16 tools** covering all ORION capabilities: `quick_pack`, `batch_unzip`,
+It exposes **18 tools** covering all ORION capabilities: `quick_pack`, `batch_unzip`,
 `unzip_scan_dir`, `file_checksum`, `textconf_format`, `textconf_validate`,
 `textconf_convert`, `qrcode_generate`, `transfer_start`, `transfer_status`,
 `transfer_stop`, `omininet_status`, `omininet_start`, `omininet_stop`, `omininet_scan`,
-and `omininet_send`. Start/stop and status are driven by the `mcp_status` / `mcp_start` /
+`omininet_send`, `download_status`, and `download_add_uri`. Start/stop and status are
+driven by the `mcp_status` / `mcp_start` /
 `mcp_stop` Tauri commands from the MCP Server panel (`src/apps/mcp/McpPanel.tsx`,
 Intelligence category) or by the auto-start-MCP setting. An end-to-end loopback test
 (`mcp::tests::serves_mcp_over_loopback`) keeps the transport honest.
+
+### Download Assistant
+
+The Download Assistant (`crates/orion-core/src/downloader.rs`, panel in
+`src/apps/download-assistant/DownloadAssistantPanel.tsx`) follows Motrix: it spawns the
+external **`aria2c`** binary as a subprocess and drives it over **localhost JSON-RPC 2.0**
+(port from settings, default `16800`, authenticated with an `aria2.rpc-secret` token).
+aria2 is never linked into the binary, so `orion-core` keeps its MIT license. The engine
+auto-detects `aria2c` on `PATH` (plus well-known install locations) or uses the custom
+path from settings, waits up to 3 seconds for `aria2.getVersion` to answer, and shuts
+down with `aria2.shutdown` then a kill. Tasks cover HTTP/HTTPS URIs, Magnet links, and
+`.torrent` files (`aria2.addUri` / `aria2.addTorrent`), with pause/resume/remove,
+pause-all/resume-all, and purge-stopped controls plus live `aria2.getGlobalStat` /
+`tellActive` / `tellWaiting` / `tellStopped` snapshots. Preferences are persisted in the
+`downloader` block of `settings.json` and edited in the **`设置 → 下载助理`** tab
+(`src/components/DownloadPreferences.tsx`): default directory, ask-directory-each-time,
+max concurrent downloads, connections per server, per-task split, overall download /
+upload limits, continue, auto-rename, proxy, user agent, RPC port, and the `aria2c`
+path. The eleven `download_*` Tauri commands expose the engine to the UI, and the MCP
+tools `download_status` and `download_add_uri` expose it to AI clients.
 
 ### QR Studio
 
@@ -158,7 +193,8 @@ generated markup) or PNG (canvas rasterization) from `src/apps/qrcode/QrCodePane
 
 ### App icons
 
-Cross-platform app icons are regenerated from the official icon set into
+Cross-platform app icons are regenerated from the macOS HIG padded Dock icon — an
+**824×824 squircle** centered on a **1024×1024 transparent canvas** — into
 `src-tauri/icons/` (`.ico`, `.icns`, Windows/macOS/Android/iOS sizes) with
 `src/assets/app-icon.png` as the in-app source image.
 

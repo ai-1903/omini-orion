@@ -17,9 +17,12 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 
+use crate::downloader::DownloadSettings;
 use crate::qrcode::QrOptions;
 use crate::unzip::FilenameSliceRule;
-use crate::{OrionError, Result, checksum, localsend, pack, qrcode, textconf, transfer, unzip};
+use crate::{
+    OrionError, Result, checksum, downloader, localsend, pack, qrcode, textconf, transfer, unzip,
+};
 
 /// Default loopback port for the MCP endpoint.
 pub const DEFAULT_PORT: u16 = 19317;
@@ -469,6 +472,27 @@ fn tool_catalog() -> Vec<Value> {
                 "required": ["peerFingerprint", "paths"]
             }
         }),
+        json!({
+            "name": "download_status",
+            "description": "Get Download Assistant (aria2) engine status, speeds, and tasks.",
+            "inputSchema": { "type": "object", "properties": {} }
+        }),
+        json!({
+            "name": "download_add_uri",
+            "description": "Add a download task from one or more URIs to the Download Assistant.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "uris": { "type": "array", "items": { "type": "string" }, "description": "Download URIs" },
+                    "dir": { "type": "string", "description": "Optional destination directory" },
+                    "out": { "type": "string", "description": "Optional output file name" },
+                    "headers": { "type": "array", "items": { "type": "string" }, "description": "Optional extra HTTP headers" },
+                    "userAgent": { "type": "string", "description": "Optional User-Agent override" },
+                    "split": { "type": "integer", "minimum": 1, "description": "Optional connection count" }
+                },
+                "required": ["uris"]
+            }
+        }),
     ]
 }
 
@@ -680,6 +704,38 @@ async fn call_tool(name: &str, args: Value) -> std::result::Result<String, Strin
                 .map_err(|e| e.to_string())?;
             to_json(&result)
         }
+        "download_status" => {
+            let settings = DownloadSettings::default();
+            let status = downloader::status(&settings).await;
+            to_json(&status)
+        }
+        "download_add_uri" => {
+            let uris = arg_str_array(&args, "uris")?;
+            if uris.iter().all(|uri| uri.trim().is_empty()) {
+                return Err("uris is empty".into());
+            }
+            let dir = arg_opt_str(&args, "dir");
+            let out = arg_opt_str(&args, "out");
+            let headers = match args.get("headers") {
+                None | Some(Value::Null) => None,
+                Some(_) => Some(arg_str_array(&args, "headers")?),
+            };
+            let user_agent = arg_opt_str(&args, "userAgent");
+            let split = match args.get("split") {
+                None | Some(Value::Null) => None,
+                Some(value) => Some(
+                    value
+                        .as_u64()
+                        .filter(|value| *value > 0)
+                        .ok_or_else(|| "invalid integer argument: split".to_string())?
+                        as u32,
+                ),
+            };
+            let settings = DownloadSettings::default();
+            downloader::add_uri(uris, dir, out, headers, user_agent, split, &settings)
+                .await
+                .map_err(|e| e.to_string())
+        }
         other => Err(format!("unknown tool: {other}")),
     }
 }
@@ -749,8 +805,8 @@ mod tests {
         // Port 0 picks a free ephemeral port so the test never collides with a running app.
         let started = start(Some(0)).await.unwrap();
         assert!(started.running);
-        assert_eq!(started.tool_count, 16);
-        assert_eq!(started.tools.len(), 16);
+        assert_eq!(started.tool_count, 18);
+        assert_eq!(started.tools.len(), 18);
         assert_eq!(started.endpoint, format!("http://127.0.0.1:{}/mcp", started.port));
         let port = started.port;
 
@@ -760,7 +816,7 @@ mod tests {
         let health: Value = serde_json::from_str(&body).unwrap();
         assert_eq!(health["name"], "omini-orion");
         assert_eq!(health["protocolVersion"], "2024-11-05");
-        assert_eq!(health["toolCount"], 16);
+        assert_eq!(health["toolCount"], 18);
 
         // initialize.
         let response = rpc(
@@ -822,6 +878,8 @@ mod tests {
             "omininet_stop",
             "omininet_scan",
             "omininet_send",
+            "download_status",
+            "download_add_uri",
         ] {
             assert!(names.contains(&expected), "missing tool {expected}");
         }
