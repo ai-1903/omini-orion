@@ -1,0 +1,13 @@
+//! Omini ORION core engine.
+//!
+//! UI-agnostic: modules here know nothing about Tauri or React. The desktop shell
+//! (`src-tauri`) and the MCP server are thin adapters over these functions.
+
+pub mod error;
+pub mod pack;
+pub mod qrcode;
+pub mod textconf;
+pub mod transfer;
+pub mod unzip;
+
+pub use error::{OrionError, Result};

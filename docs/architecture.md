@@ -1,0 +1,98 @@
+# Architecture
+
+Status: **agreed and implemented** — stack and scope decided 2026-12-31; first MVP
+scaffolded and working (see [mvp.md](mvp.md)). The MCP server is designed here but not
+built yet.
+
+## Scope
+
+- Omini ORION is the user's "run everything I may need" runtime: a general-purpose
+  omni-domain orchestration hub for the things the user needs to run day to day.
+- It **runs an MCP (Model Context Protocol) server for AI**: AI clients connect to ORION
+  over MCP and use it as an entry point to the runtime. The MCP server lives in the Rust
+  side (candidate SDK: the official Rust `rmcp` crate), independent of the UI.
+- MCP transports: **both** — `stdio` first (an AI client launches/attaches to ORION over
+  stdio), Streamable HTTP later (ORION listens on a local port).
+- The UI is an **App Matrix** home screen: a grid of app tiles, iOS home-screen style.
+  Every app is a capability module in `orion-core`, exposed both to the UI (Tauri command)
+  and to AI (MCP tool). See [features/app-matrix.md](features/app-matrix.md).
+- Desktop app only for now. A separate CLI / headless mode is **not required** — the MCP
+  server is the programmatic surface.
+
+## Goals
+
+- Run on **Windows, macOS, and Linux** from a single codebase.
+- Keep the orchestration engine independent from the UI so it can be tested, driven from a
+  CLI, or embedded in another host later.
+
+## Stack
+
+| Layer | Choice | Notes |
+| --- | --- | --- |
+| Desktop shell | **Tauri 2** | Uses the OS webview: WebView2 (Windows), WKWebView (macOS), WebKitGTK (Linux) |
+| UI | **React + TypeScript** (Vite) | Lives at the repo root, standard Tauri frontend; package manager **pnpm**; components from **Fluent 2** (`@fluentui/react-components` v9 + `@fluentui/react-icons`), wrapped in `FluentProvider` + `webLightTheme` |
+| Core engine | **Rust** library crate | No dependency on Tauri; UI-agnostic and unit-testable; hosts the MCP server |
+
+## Repository layout
+
+```
+.
+├── package.json              # Frontend deps and scripts (Vite + React + Tauri CLI), pnpm-managed
+├── pnpm-lock.yaml
+├── index.html                # Vite entry
+├── vite.config.ts / tsconfig.json
+├── src/                      # React + TypeScript UI (App Matrix in App.tsx)
+│   ├── apps/catalog.ts       # App Matrix catalog
+│   ├── apps/AppIcon.tsx      # App -> Fluent icon mapping
+│   ├── apps/<id>/            # One panel component per app
+│   └── lib/ipc.ts            # invoke() wrapper + error helper
+├── src-tauri/                # Thin Tauri shell: commands, capabilities, config, icons
+│   ├── Cargo.toml
+│   ├── tauri.conf.json
+│   ├── capabilities/
+│   └── src/
+├── crates/orion-core/        # Core engine — pure Rust, no Tauri dependency
+│   ├── Cargo.toml
+│   └── src/ (error, pack, qrcode, textconf, transfer, unzip)
+├── docs/
+└── Cargo.toml                # Root Cargo workspace: members = ["src-tauri", "crates/orion-core"]
+```
+
+## Boundaries
+
+- **`orion-core`** owns all domain logic and state. It knows nothing about Tauri, React, or
+  windows. The MCP server is a module inside the Rust side that exposes ORION's capabilities
+  to AI clients as MCP tools; it calls the same engine API the UI does.
+- **`src-tauri`** is a thin adapter: exposes `#[tauri::command]` handlers that call into
+  `orion-core`, forwards progress via Tauri events, and holds permissions/capabilities.
+- **`src/` (React)** is presentation only: invokes commands and subscribes to events through
+  `@tauri-apps/api`; no business logic.
+
+## Cross-platform notes
+
+- Tauri does not bundle a browser engine — it relies on the system webview. Linux builds
+  need WebKitGTK and related system libraries; note these in the build docs.
+- Bundles: MSI/NSIS (Windows), `.app`/`.dmg` (macOS), `.deb`/`.rpm`/AppImage (Linux).
+- Paths and process handling in `orion-core` must be platform-aware (use `std::path`,
+  avoid hard-coded separators or shell assumptions).
+- CI should build/test on all three OSes once the scaffold exists.
+
+## Open questions (after MVP)
+
+- Which MCP tools to expose first and their transport wiring (stdio server inside the
+  desktop process vs. a spawned sidecar).
+- What domains ORION orchestrates next beyond the first five apps (processes, services,
+  AI agents, remote hosts).
+- Frontend state management as the app grows (currently plain React state).
+- Rust toolchain pinning and MSRV.
+
+## Resolved
+
+- UI component library: **Fluent 2** — `@fluentui/react-components` (v9) and
+  `@fluentui/react-icons`.
+
+- Package manager: **pnpm**.
+- CLI / headless mode: **not needed** — desktop app + MCP server are enough.
+- MCP transport: **stdio first, Streamable HTTP later**.
+- First UI deliverable: **App Matrix** home screen — see
+  [features/app-matrix.md](features/app-matrix.md).

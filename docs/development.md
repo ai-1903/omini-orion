@@ -1,0 +1,42 @@
+# Development
+
+## Prerequisites
+
+- **Node.js** 20+ and **pnpm**
+- **Rust** stable (edition 2024; developed on 1.101)
+- Platform build deps for Tauri 2 — on Linux: `webkit2gtk-4.1`, `libayatana-appindicator3`, a
+  C compiler; on macOS: Xcode command line tools; on Windows: MSVC build tools + WebView2
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `pnpm install` | Install frontend dependencies |
+| `pnpm tauri dev` | Run the desktop app in dev mode (starts Vite on :1420 + Tauri) |
+| `pnpm dev` | Vite only (browser preview; Tauri commands are unavailable) |
+| `pnpm build` | Type-check + build the frontend into `dist/` |
+| `pnpm tauri build` | Build installable bundles (MSI/NSIS, dmg, deb/rpm/AppImage) |
+| `cargo test -p orion-core` | Run core engine unit tests |
+| `cargo check -p omini-orion` | Type-check the Tauri shell |
+
+## Where things live
+
+```
+src/                  React + TypeScript UI (App Matrix home screen in src/App.tsx)
+src/apps/AppIcon.tsx  Maps each app to a Fluent icon (@fluentui/react-icons)
+src/apps/catalog.ts   App Matrix catalog — add new apps here
+src/apps/<id>/        Each app's panel component
+src-tauri/            Tauri shell: commands in src/lib.rs, config in tauri.conf.json
+crates/orion-core/    Core engine modules (pack, unzip, textconf, qrcode, transfer)
+docs/                 Project documentation
+```
+
+## Adding a new app to the matrix
+
+1. Add a module in `crates/orion-core/src/` and export it from `lib.rs`; add unit tests.
+2. Add a `#[tauri::command]` in `src-tauri/src/lib.rs` and register it in
+   `generate_handler!`.
+3. Add an entry to `src/apps/catalog.ts` (and the `AppId` union in `src/apps/types.ts`).
+4. Add a panel component under `src/apps/<id>/` and wire it in `src/App.tsx`.
+5. (Later) expose it as an MCP tool.
+6. Update [features/app-matrix.md](features/app-matrix.md).

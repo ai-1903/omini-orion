@@ -5,6 +5,10 @@ Index of project documentation. Start from [`overview.md`](overview.md) if you a
 | Document | What it covers |
 | --- | --- |
 | [overview.md](overview.md) | Project identity, names, current status |
+| [mvp.md](mvp.md) | What the first MVP includes and what comes next |
+| [architecture.md](architecture.md) | Stack, planned layout, component boundaries |
+| [features/app-matrix.md](features/app-matrix.md) | App Matrix home screen and app catalog |
+| [development.md](development.md) | Prerequisites, commands, how to add an app |
 | [conventions.md](conventions.md) | Writing, repo, and commit conventions |
 
 Add a row here whenever a new document is created in `docs/`.
