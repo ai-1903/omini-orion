@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Button,
   Field,
@@ -13,9 +13,11 @@ import {
   tokens,
 } from "@fluentui/react-components";
 import { FolderZip24Regular } from "@fluentui/react-icons";
+import FilenameWorkbench, { exampleScan, type FilenameSliceRule, type UnzipScanResult } from "./FilenameWorkbench";
+import PathPickerField from "../../components/PathPickerField";
 import DropZone from "../../components/DropZone";
 import { RevealPresence, StaggerItem } from "../../components/Motion";
-import { call, errorText } from "../../lib/ipc";
+import { call, errorText, isTauri } from "../../lib/ipc";
 
 interface UnzipOutcome {
   archive: string;
@@ -27,7 +29,11 @@ interface UnzipOutcome {
 
 export default function BatchUnzipPanel() {
   const [dirs, setDirs] = useState<string[]>([]);
-  const [outDirs, setOutDirs] = useState<string[]>([]);
+  const [outRoot, setOutRoot] = useState("");
+  const [scan, setScan] = useState<UnzipScanResult | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [rules, setRules] = useState<FilenameSliceRule[]>([]);
+  const revision = useRef(0);
   const [template, setTemplate] = useState("XXX{num}");
   const [start, setStart] = useState("0");
   const [end, setEnd] = useState("100");
@@ -36,7 +42,26 @@ export default function BatchUnzipPanel() {
   const [busy, setBusy] = useState(false);
 
   const dir = dirs[0] ?? "";
-  const outRoot = outDirs[0] ?? "";
+  const numeric = template.includes("{num}");
+  const desktop = isTauri();
+
+  async function scanDir() {
+    const current = ++revision.current;
+    setErr("");
+    setScanning(true);
+    setScan(null);
+    setRules([]);
+    try {
+      const result = desktop
+        ? await call<UnzipScanResult>("unzip_scan_dir", { dir: dir.trim() })
+        : exampleScan;
+      if (current === revision.current) setScan(result);
+    } catch (e) {
+      if (current === revision.current) setErr(errorText(e));
+    } finally {
+      if (current === revision.current) setScanning(false);
+    }
+  }
 
   async function run() {
     setErr("");
@@ -46,8 +71,9 @@ export default function BatchUnzipPanel() {
       const res = await call<UnzipOutcome[]>("batch_unzip", {
         dir: dir.trim(),
         template,
-        start: Number(start),
-        end: Number(end),
+        start: numeric ? Number(start) : 0,
+        end: numeric ? Number(end) : 0,
+        filenameRules: template.includes("{filename}") && rules.length ? rules : null,
         outRoot: outRoot.trim() || null,
       });
       setRows(res);
@@ -59,28 +85,46 @@ export default function BatchUnzipPanel() {
   }
 
   const numberField = (label: string, value: string, set: (v: string) => void) => (
-    <Field label={label} style={{ flex: 1, minWidth: 100 }}>
-      <Input value={value} onChange={(_, d) => set(d.value)} inputMode="numeric" />
+    <Field label={label} style={{ flex: 1, minWidth: 100, opacity: numeric ? 1 : 0.6 }}>
+      <Input disabled={!numeric} value={value} onChange={(_, d) => set(d.value)} inputMode="numeric" />
     </Field>
   );
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <DropZone
-        label="压缩包所在文件夹"
-        hint="选择包含 .zip 文件的文件夹"
-        mode="folder"
-        paths={dirs}
-        onChange={setDirs}
-        manualPlaceholder="输入压缩包所在文件夹的路径"
-      />
+      <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+        <div style={{ flex: "1 1 280px", minWidth: 0 }}>
+          <DropZone
+            label="压缩包所在文件夹"
+            hint="选择包含 .zip 文件的文件夹"
+            mode="folder"
+            paths={dirs}
+            onChange={next => {
+              revision.current++;
+              setDirs(next);
+              setScan(null);
+              setRules([]);
+              setScanning(false);
+              setRows(null);
+              setErr("");
+            }}
+            manualPlaceholder="输入压缩包所在文件夹的路径"
+          />
+        </div>
+        <Button onClick={scanDir} disabled={busy || scanning || (desktop && !dir.trim())}>
+          {scanning ? "正在扫描…" : desktop ? "智能扫描" : "加载示例文件名"}
+        </Button>
+      </div>
+      <RevealPresence visible={!!scan} unmountOnExit>
+        <div>
+          {scan && <FilenameWorkbench key={revision.current} scan={scan} rules={rules} onChange={setRules}
+            template={template} start={start} onInsert={() => setTemplate(value => value + "{filename}")} />}
+        </div>
+      </RevealPresence>
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
         <Field
-          label={
-            <>
-              密码模板（<code>{"{num}"}</code> 代表数字）
-            </>
-          }
+          label="密码模板"
+          hint={"{num} 代表数字，{filename} 代表从文件名中提取的内容"}
           style={{ flex: 2, minWidth: 200 }}
         >
           <Input
@@ -92,20 +136,14 @@ export default function BatchUnzipPanel() {
         {numberField("起始数字", start, setStart)}
         {numberField("结束数字", end, setEnd)}
       </div>
-      <DropZone
-        label="解压到（可选）"
-        hint="留空则解压到压缩包所在文件夹"
-        mode="folder"
-        paths={outDirs}
-        onChange={setOutDirs}
-        manualPlaceholder="输入目标文件夹路径"
-      />
+      <PathPickerField label="解压到目录" mode="folder" value={outRoot} onChange={setOutRoot}
+        placeholder="留空则解压到压缩包所在目录" disabled={busy} />
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <Button
           appearance="primary"
           icon={<FolderZip24Regular />}
           onClick={run}
-          disabled={busy || !dir.trim()}
+          disabled={busy || scanning || !dir.trim()}
         >
           {busy ? "正在解压…" : "批量解压"}
         </Button>

@@ -1,12 +1,17 @@
 import { useState } from "react";
-import { Button, Field, Input, Text, tokens } from "@fluentui/react-components";
+import { Button, Field, ProgressBar, Radio, RadioGroup, Slider, Text, tokens } from "@fluentui/react-components";
 import { Archive24Regular } from "@fluentui/react-icons";
+import { listen } from "@tauri-apps/api/event";
+import PathPickerField from "../../components/PathPickerField";
 import DropZone from "../../components/DropZone";
 import { RevealPresence } from "../../components/Motion";
-import { call, errorText } from "../../lib/ipc";
+import { call, errorText, isTauri } from "../../lib/ipc";
 
 export default function QuickPackPanel() {
   const [paths, setPaths] = useState<string[]>([]);
+  const [mode, setMode] = useState<"tar" | "tar.gz">("tar.gz");
+  const [compressionLevel, setCompressionLevel] = useState(6);
+  const [percent, setPercent] = useState(0);
   const [output, setOutput] = useState("");
   const [result, setResult] = useState("");
   const [err, setErr] = useState("");
@@ -16,12 +21,23 @@ export default function QuickPackPanel() {
     setErr("");
     setResult("");
     setBusy(true);
+    setPercent(0);
+    let stop: (() => void) | undefined;
     try {
-      const out = await call<string>("pack_paths", { paths, output: output.trim() });
+      if (isTauri()) {
+        stop = await listen<{ percent: number }>("pack-progress", ({ payload }) => {
+          setPercent(Math.round(payload.percent));
+        });
+      }
+      const out = await call<string>("pack_paths", {
+        paths, output: output.trim(), mode, compressionLevel,
+      });
+      setPercent(100);
       setResult(out);
     } catch (e) {
       setErr(errorText(e));
     } finally {
+      stop?.();
       setBusy(false);
     }
   }
@@ -37,13 +53,40 @@ export default function QuickPackPanel() {
         onChange={setPaths}
         manualPlaceholder="输入文件或文件夹路径"
       />
-      <Field label="输出路径（.tar.gz）">
-        <Input
-          value={output}
-          onChange={(_, d) => setOutput(d.value)}
-          placeholder="例如 /Users/Shared/备份.tar.gz"
-        />
+      <Field label="归档格式">
+        <RadioGroup layout="horizontal" disabled={busy} value={mode}
+          onChange={(_, { value }) => {
+            if (value !== "tar" && value !== "tar.gz") return;
+            setMode(value);
+            setOutput(path => path.replace(/\.tar(?:\.gz)?$/i, `.${value}`));
+          }}>
+          <Radio value="tar" label="仅打包（.tar，不压缩）" />
+          <Radio value="tar.gz" label="打包并压缩（.tar.gz）" />
+        </RadioGroup>
       </Field>
+      <RevealPresence visible={mode === "tar.gz"} unmountOnExit>
+        <div>
+          <Field label={`压缩强度：${compressionLevel}`}>
+            <Slider min={1} max={9} step={1} disabled={busy} value={compressionLevel}
+              onChange={(_, data) => setCompressionLevel(data.value)} />
+          </Field>
+          <div style={{ display: "flex", justifyContent: "space-between" }}>
+            {([[1, "快速"], [6, "标准"], [9, "极限"]] as const).map(([level, label]) => (
+              <Button key={level} appearance="subtle" size="small" disabled={busy}
+                onClick={() => setCompressionLevel(level)}>{level} {label}</Button>
+            ))}
+          </div>
+        </div>
+      </RevealPresence>
+      <PathPickerField label="输出归档" mode="save" disabled={busy}
+        value={output} onChange={setOutput} defaultSaveName={`archive.${mode}`}
+        placeholder={`例如 /Users/Shared/备份.${mode}`} />
+      <RevealPresence visible={busy} unmountOnExit>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr auto", alignItems: "center", gap: 12 }}>
+          <ProgressBar aria-label="打包进度" value={percent / 100} />
+          <Text>{percent}%</Text>
+        </div>
+      </RevealPresence>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <Button
           appearance="primary"

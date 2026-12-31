@@ -20,12 +20,15 @@ capabilities.
 **MVP + OA Workspace UI Refresh + Omini Net (2026-12-31).** Working desktop app shell
 (Tauri 2 + React + Fluent 2) with an OA-style welcome home page, Azure-style top navigation
 bar with animated mega menus (`Omini`, `File`, `Edit`, `Tools`, `Network`, `Intelligence`),
-unified drag-and-drop / click-to-select `DropZone` inputs, a Simplified Chinese (简体中文)
+drag-and-drop / click-to-select `DropZone` inputs for archive sources plus `PathPickerField`
+(input + native-browse button) for output/destination paths, a Simplified Chinese (简体中文)
 responsive desktop UI with the custom Omini SVG wordmark, and six app panels — File
 Transport, Quick Pack, Batch Unzip, File Checksum, JSON / YAML, and QR Code. File Transport
-now offers **Omini Net** — LocalSend v2 protocol-compatible LAN discovery plus HTTPS
-send/receive, broadcasting the alias `Omini Net | <name>` — alongside the original HTTP Web
-Share with QR code. Incoming Omini Net receives are confirmed through a pending-transfer
+offers **Omini Net** — LocalSend v2 protocol-compatible LAN discovery plus HTTPS
+send/receive, broadcasting the alias `Omini Net | <name>`, with live transfer progress and
+speed — alongside the original HTTP Web Share with QR code. Quick Pack packs to `.tar` or
+`.tar.gz` with a chosen compression level and a live percentage bar; Batch Unzip smart-scans
+a folder of archives and builds `{filename}` + `{num}` password templates interactively. Incoming Omini Net receives are confirmed through a pending-transfer
 prompt (`PendingTransfer`, the `omininet_respond_incoming` command, and the global
 `IncomingTransferBanner`), the app stays alive in the system tray after the window is
 closed, macOS Dock re-opens the main window (`RunEvent::Reopen`), and native OS
@@ -33,8 +36,8 @@ notifications are delivered via `tauri-plugin-notification`. The offline Web Sha
 served by `transfer` is a Fluent 2-style page with a 9-dot + Omini SVG brand lockup, a
 `文件` menu (`文件目录`, `保存全部` as a `GET /download-all` `.zip`), a `帮助` view, and a
 `Powered by Omini Net` link. All nine core modules are implemented and unit-tested in
-`orion-core` (25 unit tests), including the streaming Rust `checksum` module (MD5 +
-SHA-256), the `localsend` module, and the `brand` module, exposed through 19 Tauri
+`orion-core` (34 unit tests), including the streaming Rust `checksum` module (MD5 +
+SHA-256), the `localsend` module, and the `brand` module, exposed through 20 Tauri
 commands. Brand strings and URLs come from the single-source `brand.json` registry at the
 repo root. Blocking core work runs off the UI thread via `spawn_blocking`, and `DropZone`
 opens native file pickers through `tauri-plugin-dialog`. The MCP server and installable

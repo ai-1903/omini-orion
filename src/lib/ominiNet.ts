@@ -38,7 +38,20 @@ export interface ReceivedFileRecord {
   received_at_ms: number;
 }
 
+export interface TransferProgress {
+  direction: "send" | "receive";
+  peer_alias: string;
+  current_file: string;
+  completed_files: number;
+  total_files: number;
+  transferred_bytes: number;
+  total_bytes: number;
+  speed_bytes_per_sec: number;
+  percent: number;
+}
+
 export interface OminiNetStatus {
+  active_transfer: TransferProgress | null;
   running: boolean;
   local_ip: string;
   custom_name: string;
@@ -57,10 +70,16 @@ export function formatSize(bytes: number) {
   return `${Number((bytes / 1024 ** index).toFixed(2))} ${["字节", "KB", "MB", "GB", "TB"][index]}`;
 }
 
+export function formatSpeed(bytes: number) {
+  return `${formatSize(bytes)}/s`;
+}
+
 export type OminiNet = ReturnType<typeof useOminiNet>;
 
 export function useOminiNet() {
   const [status, update] = useState<OminiNetStatus | null>(null);
+  const [progress, setProgress] = useState<TransferProgress | null>();
+  const progressRevision = useRef(0);
   const [early, setEarly] = useState<PendingTransfer[]>([]);
   const [syncError, setSyncError] = useState("");
   const revision = useRef(0);
@@ -76,10 +95,12 @@ export function useOminiNet() {
   const refresh = useCallback(async () => {
     if (fetching.current) return;
     fetching.current = true;
+    const atProgress = progressRevision.current;
     const current = revision.current;
     try {
       const next = await call<OminiNetStatus>("omininet_status");
       if (current === revision.current) {
+        if (atProgress === progressRevision.current) setProgress(undefined);
         setStatus(next);
         setEarly([]);
       }
@@ -93,6 +114,11 @@ export function useOminiNet() {
   useEffect(() => {
     if (!isTauri()) return;
     let disposed = false;
+    const transfers = listen<TransferProgress | null>("omininet-progress", ({ payload }) => {
+      if (disposed) return;
+      progressRevision.current++;
+      setProgress(payload);
+    }).catch(() => undefined);
     const listener = listen<PendingTransfer>("omininet-incoming", ({ payload }) => {
       if (disposed) return;
       revision.current++;
@@ -106,6 +132,7 @@ export function useOminiNet() {
     return () => {
       disposed = true;
       revision.current++;
+      void transfers.then(stop => stop?.());
       void listener.then(stop => stop?.());
       window.removeEventListener("focus", refresh);
     };
@@ -128,5 +155,8 @@ export function useOminiNet() {
   const requests = new Map<string, PendingTransfer>();
   for (const item of [...(status?.pending ?? []), ...early]) requests.set(item.session_id, item);
   const pending = [...requests.values()].sort((a, b) => a.created_at_ms - b.created_at_ms);
-  return { status, setStatus, syncError, pending, respond };
+  // An explicit null event supersedes the previous snapshot until the next refresh.
+  const activeTransfer = status?.running === false ? null
+    : progress === undefined ? status?.active_transfer ?? null : progress;
+  return { activeTransfer, status, setStatus, syncError, pending, respond };
 }

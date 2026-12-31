@@ -39,7 +39,11 @@
   (`createPresenceComponent`, `createMotionComponent`, and `motionTokens`) from
   `@fluentui/react-components` — see `src/components/Motion.tsx`.
 - **File / Folder Inputs:** prefer the shared `DropZone` component (`src/components/DropZone.tsx`)
-  supporting drag-and-drop, click-to-select, and manual path fallback over bare text inputs.
+  supporting drag-and-drop, click-to-select, and manual path fallback for **source**
+  files/folders. For **output / destination** paths (archive output, extraction directory,
+  receive directory) use `PathPickerField` (`src/components/PathPickerField.tsx`) — an
+  input plus a native browse button (`save` / `folder` / `file` modes) instead of a bare
+  text input.
 - **Icons:** use Fluent system icons from `@fluentui/react-icons` (e.g. `ArrowUpload24Regular`),
   mapped per app in `src/apps/AppIcon.tsx`.
 - **Status Colours:** use Fluent semantic status tokens (`colorStatusSuccess*`,

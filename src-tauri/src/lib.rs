@@ -4,11 +4,15 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use orion_core::checksum::ChecksumResult;
-use orion_core::localsend::{self, OminiNetPeer, OminiNetSendResult, OminiNetStatus};
+use orion_core::localsend::{
+    self, OminiNetPeer, OminiNetSendResult, OminiNetStatus, TransferProgress,
+};
+use orion_core::pack::PackMode;
 use orion_core::textconf::DocFormat;
 use orion_core::transfer::TransferInfo;
-use orion_core::unzip::UnzipOutcome;
+use orion_core::unzip::{FilenameSliceRule, UnzipOutcome, UnzipScanResult};
 use orion_core::{OrionError, Result, checksum, pack, qrcode, textconf, transfer, unzip};
+use serde::Serialize;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
@@ -25,11 +29,35 @@ where
         .map_err(|err| OrionError::Other(format!("background task failed: {err}")))?
 }
 
+#[derive(Debug, Clone, Serialize)]
+struct PackProgressPayload {
+    percent: u8,
+}
+
 #[tauri::command]
-async fn pack_paths(paths: Vec<String>, output: String) -> Result<String> {
+async fn pack_paths(
+    app: tauri::AppHandle,
+    paths: Vec<String>,
+    output: String,
+    mode: Option<String>,
+    compression_level: Option<u32>,
+) -> Result<String> {
+    let mode = match mode.as_deref() {
+        Some("tar") => PackMode::Tar,
+        _ => PackMode::TarGz,
+    };
+    let compression_level = compression_level.unwrap_or(6);
     run_blocking(move || {
         let inputs: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
-        let out = pack::pack(&inputs, &PathBuf::from(output))?;
+        let out = pack::pack_with_options(
+            &inputs,
+            &PathBuf::from(output),
+            mode,
+            compression_level,
+            |percent| {
+                let _ = app.emit("pack-progress", PackProgressPayload { percent });
+            },
+        )?;
         Ok(out.display().to_string())
     })
     .await
@@ -42,6 +70,7 @@ async fn batch_unzip(
     start: u32,
     end: u32,
     out_root: Option<String>,
+    filename_rules: Option<Vec<FilenameSliceRule>>,
 ) -> Result<Vec<UnzipOutcome>> {
     run_blocking(move || {
         unzip::batch_unzip(
@@ -50,9 +79,15 @@ async fn batch_unzip(
             start,
             end,
             out_root.map(PathBuf::from).as_deref(),
+            filename_rules.as_deref(),
         )
     })
     .await
+}
+
+#[tauri::command]
+async fn unzip_scan_dir(dir: String) -> Result<UnzipScanResult> {
+    run_blocking(move || unzip::scan_dir(&PathBuf::from(dir))).await
 }
 
 #[tauri::command]
@@ -219,6 +254,12 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
+fn setup_progress_handler(app_handle: AppHandle) {
+    localsend::set_progress_handler(Arc::new(move |progress: Option<TransferProgress>| {
+        let _ = app_handle.emit("omininet-progress", progress);
+    }));
+}
+
 fn setup_incoming_handler(app_handle: AppHandle) {
     localsend::set_incoming_handler(Arc::new(move |pending| {
         let _ = app_handle.emit("omininet-incoming", &pending);
@@ -264,12 +305,14 @@ pub fn run() {
                 });
             }
 
+            setup_progress_handler(app.handle().clone());
             setup_incoming_handler(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             pack_paths,
             batch_unzip,
+            unzip_scan_dir,
             file_checksum,
             read_text_file,
             write_text_file,

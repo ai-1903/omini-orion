@@ -1,18 +1,19 @@
 import { BRAND } from "../../lib/brand";
 import { useEffect, useState } from "react";
 import {
-  Badge, Button, Caption1, Card, Input, Spinner, Subtitle1, Text, Title3,
+  Badge, Button, Caption1, Card, Input, ProgressBar, Spinner, Subtitle1, Text, Title3,
   makeStyles, tokens,
 } from "@fluentui/react-components";
 import {
   ArrowSync20Regular, CheckmarkCircle20Filled, Desktop20Regular,
   Play20Regular, Send20Regular, Stop20Regular,
 } from "@fluentui/react-icons";
+import PathPickerField from "../../components/PathPickerField";
 import DropZone from "../../components/DropZone";
 import { RevealPresence, StaggerItem } from "../../components/Motion";
 import { call, errorText, isTauri } from "../../lib/ipc";
 
-import { formatSize, type OminiNet, type OminiNetStatus, type OminiNetPeer } from "../../lib/ominiNet";
+import { formatSize, formatSpeed, type OminiNet, type OminiNetStatus, type OminiNetPeer } from "../../lib/ominiNet";
 
 export interface OminiNetSendResult {
   session_id: string;
@@ -66,11 +67,11 @@ function address(ip: string, port: number) {
   return `${ip.includes(":") ? "[" + ip + "]" : ip}:${port}`;
 }
 
-export default function OminiNetPanel({ status, setStatus, syncError, pending }: OminiNet) {
+export default function OminiNetPanel({ activeTransfer, status, setStatus, syncError, pending }: OminiNet) {
   const styles = useStyles();
   const desktop = isTauri();
   const [draft, setDraft] = useState<string>();
-  const [dirs, setDirs] = useState<string[]>([]);
+  const [saveDir, setSaveDir] = useState("");
   const [paths, setPaths] = useState<string[]>([]);
   const [selected, setSelected] = useState("");
   const [busy, setBusy] = useState<"name" | "start" | "stop" | "scan" | "send" | null>(null);
@@ -106,7 +107,7 @@ export default function OminiNetPanel({ status, setStatus, syncError, pending }:
           break;
         case "start":
           setStatus(await call<OminiNetStatus>("omininet_start", {
-            name: name.trim() || null, saveDir: dirs[0] ?? null, port: null,
+            name: name.trim() || null, saveDir: saveDir.trim() || null, port: null,
           }));
           setDraft(undefined);
           break;
@@ -183,8 +184,8 @@ export default function OminiNetPanel({ status, setStatus, syncError, pending }:
               </div>
             </div>
             <div className={styles.section}>
-              <DropZone scopedDrop mode="folder" label="接收保存目录" hint="留空则使用默认下载目录"
-                paths={dirs} onChange={setDirs} />
+              <PathPickerField mode="folder" label="接收保存目录" placeholder="留空则使用默认下载目录"
+                value={saveDir} onChange={setSaveDir} />
               {status?.running && (
                 <Caption1 className={styles.muted}>当前保存至 {status.save_dir}。目录更改将在下次启动时生效。</Caption1>
               )}
@@ -192,6 +193,23 @@ export default function OminiNetPanel({ status, setStatus, syncError, pending }:
           </div>
         </Card>
       </StaggerItem>
+
+      <RevealPresence visible={!!activeTransfer} unmountOnExit>
+        <Card appearance="outline" style={{ overflowWrap: "anywhere" }}>
+          {activeTransfer && <>
+            <Subtitle1>
+              {activeTransfer.direction === "send" ? "正在发送给" : "正在接收来自"} {activeTransfer.peer_alias}
+            </Subtitle1>
+            <Text>{activeTransfer.current_file}（{activeTransfer.completed_files} / {activeTransfer.total_files}）</Text>
+            <ProgressBar aria-label="文件传输进度" value={activeTransfer.percent / 100} />
+            <div className={styles.row}>
+              <Text weight="semibold" className={styles.brand}>{Math.round(activeTransfer.percent)}%</Text>
+              <Text>{formatSize(activeTransfer.transferred_bytes)} / {formatSize(activeTransfer.total_bytes)}</Text>
+              <Text style={{ marginLeft: "auto" }}>{formatSpeed(activeTransfer.speed_bytes_per_sec)}</Text>
+            </div>
+          </>}
+        </Card>
+      </RevealPresence>
 
       <RevealPresence visible={!!error || !!syncError} unmountOnExit>
         <Text role="alert" style={{ overflowWrap: "anywhere", color: tokens.colorStatusDangerForeground1 }}>
@@ -249,7 +267,7 @@ export default function OminiNetPanel({ status, setStatus, syncError, pending }:
             </Button>
             {peer && <Caption1>接收设备：{peer.alias}</Caption1>}
           </div>
-          {sending && <Text role="status" className={styles.brand}>正在发送（等待对方在设备上点击接收）…</Text>}
+          {sending && !activeTransfer && <Text role="status" className={styles.brand}>正在发送（等待对方在设备上点击接收）…</Text>}
           <RevealPresence visible={!!result} unmountOnExit>
             <div role="status" className={styles.section}>
               {result && <>

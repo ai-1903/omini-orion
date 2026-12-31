@@ -46,11 +46,12 @@ built yet.
 ├── vite.config.ts / tsconfig.json
 ├── src/                      # React + TypeScript UI (responsive desktop shell)
 │   ├── assets/logo.svg       # Custom Omini SVG wordmark (brand lockup)
-│   ├── components/           # TopNavBar, MegaMenu, HomePage, DropZone, Motion, IncomingTransferBanner
+│   ├── components/           # TopNavBar, MegaMenu, HomePage, DropZone, PathPickerField, Motion, IncomingTransferBanner
 │   ├── apps/catalog.ts       # App Matrix catalog
 │   ├── apps/AppIcon.tsx      # App -> Fluent icon mapping
 │   ├── apps/<id>/            # One panel component per app
 │   ├── apps/file-transfer/OminiNetPanel.tsx  # Omini Net (LocalSend v2) tab of File Transport
+│   ├── apps/batch-unzip/FilenameWorkbench.tsx  # Interactive {filename} rule builder
 │   ├── lib/brand.ts          # Frontend consumer of brand.json
 │   ├── lib/hash.ts           # Client-side MD5/SHA-256 for browser preview
 │   └── lib/ipc.ts            # invoke() wrapper + error helper

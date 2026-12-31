@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   Badge,
   Button,
@@ -227,6 +227,8 @@ export default function MegaMenu({
   onClose,
 }: MegaMenuProps) {
   const styles = useStyles();
+  const [renderedMenu, setRenderedMenu] = useState(openMenu);
+  if (openMenu !== null && openMenu !== renderedMenu) setRenderedMenu(openMenu);
   const isOpen = openMenu !== null;
 
   useEffect(() => {
@@ -239,8 +241,8 @@ export default function MegaMenu({
   }, [isOpen, onClose]);
 
   const activeCategory =
-    openMenu && openMenu !== "omini"
-      ? MENU_CATEGORIES.find((c) => c.id === openMenu) ?? null
+    renderedMenu && renderedMenu !== "omini"
+      ? MENU_CATEGORIES.find((c) => c.id === renderedMenu) ?? null
       : null;
 
   const categoryApps: AppDef[] = activeCategory
@@ -265,10 +267,10 @@ export default function MegaMenu({
             <div className={styles.header}>
               <div className={styles.headerLeft}>
                 <Subtitle1>
-                  {openMenu === "omini" ? "全部服务" : activeCategory?.label}
+                  {renderedMenu === "omini" ? "全部服务" : activeCategory?.label}
                 </Subtitle1>
                 <Caption1 style={{ color: tokens.colorNeutralForeground3 }}>
-                  {openMenu === "omini"
+                  {renderedMenu === "omini"
                     ? "按分类选择应用"
                     : activeCategory?.description}
                 </Caption1>
@@ -296,7 +298,7 @@ export default function MegaMenu({
             </div>
 
             {/* Body: Omini overview vs single category matrix */}
-            {openMenu === "omini" ? (
+            {renderedMenu === "omini" ? (
               <div className={styles.ominiColumns}>
                 {MENU_CATEGORIES.map((cat, catIdx) => {
                   const items = APPS.filter((a) => a.category === cat.id);
@@ -354,7 +356,7 @@ export default function MegaMenu({
                 {categoryApps.map((app, idx) => {
                   const selected = activeApp === app.id;
                   return (
-                    <StaggerItem key={`${openMenu}-${app.id}`} delay={idx * 40}>
+                    <StaggerItem key={`${renderedMenu}-${app.id}`} delay={idx * 40}>
                       <button
                         type="button"
                         className={mergeClasses(styles.tile, selected && styles.tileActive)}

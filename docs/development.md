@@ -28,7 +28,10 @@ src/apps/AppIcon.tsx  Maps each app to a Fluent icon (@fluentui/react-icons)
 src/apps/catalog.ts   App Matrix catalog — add new apps here
 src/apps/<id>/        Each app's panel component
 src/apps/file-transfer/OminiNetPanel.tsx  Omini Net (LocalSend v2) tab of File Transport
+src/apps/batch-unzip/FilenameWorkbench.tsx  Interactive {filename} rule builder (scan tokens)
 src/components/IncomingTransferBanner.tsx  Global Omini Net receive confirmation banner
+src/components/PathPickerField.tsx  Input + browse button for output/destination paths
+src/components/DropZone.tsx         Drag-and-drop source file/folder picker
 src-tauri/            Tauri shell: commands in src/lib.rs, config in tauri.conf.json
 crates/orion-core/    Core engine modules (brand, checksum, error, localsend, pack,
                       qrcode, textconf, transfer, unzip)

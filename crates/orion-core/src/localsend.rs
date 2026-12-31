@@ -8,8 +8,10 @@
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4, UdpSocket as StdUdpSocket};
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::task::{Context, Poll};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use axum::body::Body;
 use axum::extract::{ConnectInfo, Query, State};
@@ -30,7 +32,7 @@ use rustls::pki_types::{
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use socket2::{Domain, Protocol, Socket, Type};
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncRead, AsyncWriteExt, ReadBuf};
 use tokio::net::{TcpListener, TcpStream, UdpSocket};
 use tokio::sync::oneshot;
 use tokio_rustls::TlsAcceptor;
@@ -56,6 +58,8 @@ pub const PROTOCOL: &str = "https";
 const REGISTER_TIMEOUT: Duration = Duration::from_secs(5);
 /// How long an incoming transfer request stays pending before it is declined.
 const PENDING_TRANSFER_TIMEOUT: Duration = Duration::from_secs(120);
+/// Minimum interval between throttled transfer progress emissions.
+const PROGRESS_THROTTLE: Duration = Duration::from_millis(100);
 
 // ---------------------------------------------------------------------------
 // Shared data types (serialized as snake_case to the UI)
@@ -103,6 +107,21 @@ pub struct PendingTransfer {
     pub created_at_ms: u64,
 }
 
+/// Live progress of the active Omini Net transfer (outgoing or incoming).
+#[derive(Debug, Clone, Serialize)]
+pub struct TransferProgress {
+    pub direction: String,
+    pub peer_alias: String,
+    pub current_file: String,
+    pub completed_files: usize,
+    pub total_files: usize,
+    pub transferred_bytes: u64,
+    pub total_bytes: u64,
+    pub speed_bytes_per_sec: u64,
+    /// Completion percentage in `0.0..=100.0`.
+    pub percent: f64,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct OminiNetStatus {
     pub running: bool,
@@ -116,6 +135,8 @@ pub struct OminiNetStatus {
     pub peers: Vec<OminiNetPeer>,
     pub received: Vec<ReceivedFileRecord>,
     pub pending: Vec<PendingTransfer>,
+    /// Progress of the transfer currently in flight, if any.
+    pub active_transfer: Option<TransferProgress>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -627,6 +648,8 @@ struct SessionFile {
 struct UploadSession {
     sender_alias: String,
     files: HashMap<String, SessionFile>,
+    /// Progress tracker for the files of this incoming session.
+    progress: TransferTracker,
 }
 
 struct NetState {
@@ -644,6 +667,7 @@ struct NetState {
     /// Decision senders for pending transfers, keyed by session id.
     pending_decisions: Mutex<HashMap<String, oneshot::Sender<bool>>>,
     multicast_socket: Mutex<Option<Arc<UdpSocket>>>,
+    active_transfer: Mutex<Option<TransferProgress>>,
     http: reqwest::Client,
 }
 
@@ -758,6 +782,7 @@ impl NetState {
             peers: self.sorted_peers(),
             received: lock(&self.received).clone(),
             pending: lock(&self.pending).clone(),
+            active_transfer: lock(&self.active_transfer).clone(),
         }
     }
 
@@ -845,6 +870,162 @@ fn incoming_handler_slot() -> &'static Mutex<Option<IncomingHandler>> {
 /// notification. The decision is made later with [`respond_incoming`].
 pub fn set_incoming_handler(handler: IncomingHandler) {
     *lock(incoming_handler_slot()) = Some(handler);
+}
+
+type ProgressHandler = Arc<dyn Fn(Option<TransferProgress>) + Send + Sync>;
+
+fn progress_handler_slot() -> &'static Mutex<Option<ProgressHandler>> {
+    static SLOT: OnceLock<Mutex<Option<ProgressHandler>>> = OnceLock::new();
+    SLOT.get_or_init(|| Mutex::new(None))
+}
+
+/// Registers an optional callback invoked whenever the active transfer progress
+/// changes (`Some`) and when a transfer finishes or is cancelled (`None`).
+pub fn set_progress_handler(handler: Arc<dyn Fn(Option<TransferProgress>) + Send + Sync>) {
+    *lock(progress_handler_slot()) = Some(handler);
+}
+
+/// Throttled bookkeeping for one transfer (outgoing or incoming).
+struct TransferTracker {
+    direction: &'static str,
+    peer_alias: String,
+    current_file: String,
+    completed_files: usize,
+    total_files: usize,
+    transferred_bytes: u64,
+    total_bytes: u64,
+    started: Instant,
+    last_emit: Option<Instant>,
+}
+
+impl TransferTracker {
+    fn new(
+        direction: &'static str,
+        peer_alias: String,
+        total_files: usize,
+        total_bytes: u64,
+    ) -> Self {
+        Self {
+            direction,
+            peer_alias,
+            current_file: String::new(),
+            completed_files: 0,
+            total_files,
+            transferred_bytes: 0,
+            total_bytes,
+            started: Instant::now(),
+            last_emit: None,
+        }
+    }
+
+    fn snapshot(&self) -> TransferProgress {
+        let elapsed = self.started.elapsed().as_secs_f64();
+        let speed_bytes_per_sec = if elapsed > 0.0 {
+            (self.transferred_bytes as f64 / elapsed) as u64
+        } else {
+            0
+        };
+        let percent = if self.total_bytes > 0 {
+            ((self.transferred_bytes as f64 / self.total_bytes as f64) * 100.0).clamp(0.0, 100.0)
+        } else if self.total_files > 0 && self.completed_files >= self.total_files {
+            100.0
+        } else {
+            0.0
+        };
+        TransferProgress {
+            direction: self.direction.to_string(),
+            peer_alias: self.peer_alias.clone(),
+            current_file: self.current_file.clone(),
+            completed_files: self.completed_files,
+            total_files: self.total_files,
+            transferred_bytes: self.transferred_bytes,
+            total_bytes: self.total_bytes,
+            speed_bytes_per_sec,
+            percent,
+        }
+    }
+
+    /// Returns a snapshot when the throttle window has elapsed.
+    fn maybe_snapshot(&mut self) -> Option<TransferProgress> {
+        let now = Instant::now();
+        let due = self
+            .last_emit
+            .is_none_or(|last| now.duration_since(last) >= PROGRESS_THROTTLE);
+        if !due {
+            return None;
+        }
+        self.last_emit = Some(now);
+        Some(self.snapshot())
+    }
+
+    /// Returns a snapshot unconditionally and restarts the throttle window.
+    fn force_snapshot(&mut self) -> TransferProgress {
+        self.last_emit = Some(Instant::now());
+        self.snapshot()
+    }
+}
+
+/// Stores the active transfer progress on the running state and notifies the host.
+fn publish_progress(state: &NetState, progress: Option<TransferProgress>) {
+    *lock(&state.active_transfer) = progress.clone();
+    let handler = lock(progress_handler_slot()).clone();
+    if let Some(handler) = handler {
+        handler(progress);
+    }
+}
+
+/// Emits a snapshot from a shared outgoing tracker (forced or throttled).
+fn emit_shared_progress(
+    state: &NetState,
+    tracker: &Mutex<TransferTracker>,
+    force: bool,
+) {
+    let snapshot = {
+        let mut tracker = lock(tracker);
+        if force {
+            Some(tracker.force_snapshot())
+        } else {
+            tracker.maybe_snapshot()
+        }
+    };
+    if let Some(snapshot) = snapshot {
+        publish_progress(state, Some(snapshot));
+    }
+}
+
+/// Clears the active transfer progress when dropped, covering every exit path
+/// (success, error, or cancellation) of an outgoing transfer.
+struct ProgressCleanup(Arc<NetState>);
+
+impl Drop for ProgressCleanup {
+    fn drop(&mut self) {
+        publish_progress(&self.0, None);
+    }
+}
+
+/// Async reader wrapper that counts the bytes read (used for outgoing uploads).
+struct ProgressReader<R> {
+    inner: R,
+    on_bytes: Box<dyn Fn(u64) + Send>,
+}
+
+impl<R: AsyncRead + Unpin> AsyncRead for ProgressReader<R> {
+    fn poll_read(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        let this = self.get_mut();
+        let before = buf.filled().len();
+        let poll = Pin::new(&mut this.inner).poll_read(cx, buf);
+        if let Poll::Ready(Ok(())) = &poll {
+            let read = buf.filled().len() - before;
+            if read > 0 {
+                (this.on_bytes)(read as u64);
+            }
+        }
+        poll
+    }
 }
 
 #[cfg(test)]
@@ -1015,13 +1196,18 @@ async fn handle_prepare_upload(
         tokens.insert(file_id.clone(), token);
     }
 
+    let total_files = files.len();
+    let mut progress = TransferTracker::new("receive", sender_alias.clone(), total_files, total_size);
+    let initial_progress = progress.force_snapshot();
     lock(&state.sessions).insert(
         session_id.clone(),
         UploadSession {
             sender_alias,
             files,
+            progress,
         },
     );
+    publish_progress(&state, Some(initial_progress));
 
     (
         StatusCode::OK,
@@ -1055,7 +1241,7 @@ async fn handle_upload(
     };
 
     // Validate the session/file/token and read what we need before streaming.
-    let (file_name, sender_alias) = {
+    let (file_name, sender_alias, start_progress) = {
         let mut sessions = lock(&state.sessions);
         let Some(session) = sessions.get_mut(&session_id) else {
             return json_error(StatusCode::FORBIDDEN, "Invalid token or IP address");
@@ -1066,8 +1252,13 @@ async fn handle_upload(
         if file.token != token || file.completed {
             return json_error(StatusCode::FORBIDDEN, "Invalid token or IP address");
         }
-        (file.file_name.clone(), session.sender_alias.clone())
+        let file_name = file.file_name.clone();
+        let sender_alias = session.sender_alias.clone();
+        session.progress.current_file = file_name.clone();
+        let snapshot = session.progress.force_snapshot();
+        (file_name, sender_alias, snapshot)
     };
+    publish_progress(&state, Some(start_progress));
 
     let save_dir = lock(&state.save_dir).clone();
     if let Err(err) = tokio::fs::create_dir_all(&save_dir).await {
@@ -1100,6 +1291,18 @@ async fn handle_upload(
                     break;
                 }
                 size += bytes.len() as u64;
+                let snapshot = {
+                    let mut sessions = lock(&state.sessions);
+                    sessions
+                        .get_mut(&session_id)
+                        .and_then(|session| {
+                            session.progress.transferred_bytes += bytes.len() as u64;
+                            session.progress.maybe_snapshot()
+                        })
+                };
+                if let Some(snapshot) = snapshot {
+                    publish_progress(&state, Some(snapshot));
+                }
             }
             Err(err) => {
                 write_error = Some(format!("cannot read request body: {err}"));
@@ -1132,16 +1335,36 @@ async fn handle_upload(
         received_at_ms: now_ms(),
     });
 
-    {
+    let (completion_progress, session_finished) = {
         let mut sessions = lock(&state.sessions);
-        if let Some(session) = sessions.get_mut(&session_id) {
-            if let Some(file) = session.files.get_mut(&file_id) {
-                file.completed = true;
+        match sessions.get_mut(&session_id) {
+            Some(session) => {
+                if let Some(file) = session.files.get_mut(&file_id) {
+                    file.completed = true;
+                }
+                session.progress.completed_files += 1;
+                let all_done = session.files.values().all(|file| file.completed);
+                let snapshot = if all_done {
+                    let mut snapshot = session.progress.force_snapshot();
+                    snapshot.percent = 100.0;
+                    Some(snapshot)
+                } else {
+                    session.progress.maybe_snapshot()
+                };
+                if all_done {
+                    sessions.remove(&session_id);
+                }
+                (snapshot, all_done)
             }
-            if session.files.values().all(|file| file.completed) {
-                sessions.remove(&session_id);
-            }
+            // The session was cancelled while the upload was streaming.
+            None => (None, false),
         }
+    };
+    if let Some(snapshot) = completion_progress {
+        publish_progress(&state, Some(snapshot));
+    }
+    if session_finished {
+        publish_progress(&state, None);
     }
 
     StatusCode::OK.into_response()
@@ -1158,7 +1381,11 @@ async fn handle_cancel(
     Query(query): Query<CancelQuery>,
 ) -> StatusCode {
     if let Some(session_id) = query.session_id {
-        lock(&state.sessions).remove(&session_id);
+        let removed = lock(&state.sessions).remove(&session_id);
+        if removed.is_some() {
+            // A cancelled session is no longer transferring.
+            publish_progress(&state, None);
+        }
     }
     StatusCode::OK
 }
@@ -1325,6 +1552,7 @@ fn stopped_status() -> OminiNetStatus {
         peers: Vec::new(),
         received: Vec::new(),
         pending: Vec::new(),
+        active_transfer: None,
     }
 }
 
@@ -1408,6 +1636,7 @@ pub async fn start(
         pending: Mutex::new(Vec::new()),
         pending_decisions: Mutex::new(HashMap::new()),
         multicast_socket: Mutex::new(None),
+        active_transfer: Mutex::new(None),
         http,
     });
 
@@ -1471,6 +1700,7 @@ pub async fn stop() {
         running.server_task.abort();
         let _ = running.server_task.await;
         *lock(&running.state.multicast_socket) = None;
+        publish_progress(&running.state, None);
     }
 }
 
@@ -1516,18 +1746,27 @@ struct SendFile {
     id: String,
     path: PathBuf,
     file_name: String,
+    size: u64,
 }
 
-async fn upload_one(
+async fn upload_one<F>(
     client: &reqwest::Client,
     base: &str,
     session_id: &str,
     file_id: &str,
     token: &str,
     path: &Path,
-) -> Result<()> {
+    on_bytes: F,
+) -> Result<()>
+where
+    F: Fn(u64) + Send + 'static,
+{
     let file = tokio::fs::File::open(path).await?;
-    let body = reqwest::Body::wrap_stream(ReaderStream::new(file));
+    let reader = ProgressReader {
+        inner: file,
+        on_bytes: Box::new(on_bytes),
+    };
+    let body = reqwest::Body::wrap_stream(ReaderStream::new(reader));
     let url = format!(
         "{base}/api/localsend/v2/upload?sessionId={}&fileId={}&token={}",
         percent_encode(session_id),
@@ -1613,6 +1852,7 @@ pub async fn send_files(peer_fingerprint: &str, paths: &[PathBuf]) -> Result<Omi
             id,
             path: path.clone(),
             file_name,
+            size: metadata.len(),
         });
     }
 
@@ -1669,6 +1909,21 @@ pub async fn send_files(peer_fingerprint: &str, paths: &[PathBuf]) -> Result<Omi
     let prepared: PrepareUploadResponse = serde_json::from_slice(&bytes)
         .map_err(|e| OrionError::Other(format!("invalid prepare-upload response: {e}")))?;
 
+    let transfer_entries: Vec<&SendFile> = entries
+        .iter()
+        .filter(|entry| prepared.files.contains_key(&entry.id))
+        .collect();
+    let total_bytes: u64 = transfer_entries.iter().map(|entry| entry.size).sum();
+    let tracker = Arc::new(Mutex::new(TransferTracker::new(
+        "send",
+        peer.alias.clone(),
+        transfer_entries.len(),
+        total_bytes,
+    )));
+    // Clear `active_transfer` on every exit path (success, error, or cancel).
+    let _progress_cleanup = ProgressCleanup(state.clone());
+    emit_shared_progress(&state, &tracker, true);
+
     let mut sent_files = Vec::new();
     let mut failed_files = Vec::new();
     let mut upload_errors = Vec::new();
@@ -1677,6 +1932,19 @@ pub async fn send_files(peer_fingerprint: &str, paths: &[PathBuf]) -> Result<Omi
             failed_files.push(entry.file_name.clone());
             continue;
         };
+        lock(&tracker).current_file = entry.file_name.clone();
+        emit_shared_progress(&state, &tracker, true);
+        let on_bytes = {
+            let tracker = tracker.clone();
+            let state = state.clone();
+            move |bytes: u64| {
+                {
+                    let mut tracker = lock(&tracker);
+                    tracker.transferred_bytes += bytes;
+                }
+                emit_shared_progress(&state, &tracker, false);
+            }
+        };
         match upload_one(
             &state.http,
             &base,
@@ -1684,16 +1952,22 @@ pub async fn send_files(peer_fingerprint: &str, paths: &[PathBuf]) -> Result<Omi
             &entry.id,
             token,
             &entry.path,
+            on_bytes,
         )
         .await
         {
-            Ok(()) => sent_files.push(entry.file_name.clone()),
+            Ok(()) => {
+                lock(&tracker).completed_files += 1;
+                sent_files.push(entry.file_name.clone());
+            }
             Err(err) => {
                 failed_files.push(entry.file_name.clone());
                 upload_errors.push(err.to_string());
             }
         }
+        emit_shared_progress(&state, &tracker, true);
     }
+    emit_shared_progress(&state, &tracker, true);
 
     if !upload_errors.is_empty() {
         return Err(OrionError::Other(format!(
@@ -2277,5 +2551,92 @@ mod tests {
         stop().await;
         set_incoming_handler(Arc::new(|_| {}));
         let _ = std::fs::remove_dir_all(&save_dir);
+    }
+
+    #[tokio::test]
+    async fn loopback_transfer_reports_progress() {
+        let _guard = TEST_GUARD.lock().await;
+        ensure_crypto_provider();
+        set_auto_accept_for_tests(true);
+
+        let save_dir = temp_dir("progress-save");
+        let started = start(
+            Some("Progress ORION".to_string()),
+            Some(save_dir.display().to_string()),
+            Some(0),
+        )
+        .await
+        .unwrap();
+
+        let events: Arc<Mutex<Vec<Option<TransferProgress>>>> = Arc::new(Mutex::new(Vec::new()));
+        let events_by_handler = events.clone();
+        set_progress_handler(Arc::new(move |progress| {
+            lock(&events_by_handler).push(progress);
+        }));
+
+        {
+            let running_guard = running_slot().lock().await;
+            let running = running_guard.as_ref().unwrap();
+            lock(&running.state.peers).insert(
+                "LOOPBACK-PEER".to_string(),
+                OminiNetPeer {
+                    fingerprint: "LOOPBACK-PEER".to_string(),
+                    alias: "Loopback".to_string(),
+                    ip: "127.0.0.1".to_string(),
+                    port: started.port,
+                    protocol: "https".to_string(),
+                    device_model: None,
+                    device_type: None,
+                    last_seen_ms: now_ms(),
+                },
+            );
+        }
+
+        let source_dir = temp_dir("progress-source");
+        let source_path = source_dir.join("payload.bin");
+        let payload: Vec<u8> = (0..256 * 1024).map(|i| (i % 251) as u8).collect();
+        std::fs::write(&source_path, &payload).unwrap();
+
+        let result = send_files("LOOPBACK-PEER", &[source_path])
+            .await
+            .unwrap();
+        assert_eq!(result.sent_files, vec!["payload.bin".to_string()]);
+
+        let recorded = lock(&events).clone();
+        let sent: Vec<&TransferProgress> = recorded
+            .iter()
+            .flatten()
+            .filter(|progress| progress.direction == "send")
+            .collect();
+        let received: Vec<&TransferProgress> = recorded
+            .iter()
+            .flatten()
+            .filter(|progress| progress.direction == "receive")
+            .collect();
+
+        assert!(!sent.is_empty(), "outgoing transfer must report progress");
+        assert!(!received.is_empty(), "incoming transfer must report progress");
+        assert!(sent.iter().all(|p| p.peer_alias == "Loopback"));
+        assert!(sent.iter().all(|p| p.total_files == 1));
+        assert!(sent.iter().all(|p| p.total_bytes == payload.len() as u64));
+        assert!(sent.iter().any(|p| p.current_file == "payload.bin"));
+        assert!(sent.iter().any(|p| p.transferred_bytes == payload.len() as u64));
+        assert!(sent.iter().any(|p| p.percent >= 100.0));
+        assert!(
+            sent.iter()
+                .all(|p| (0.0..=100.0).contains(&p.percent))
+        );
+        assert!(received.iter().any(|p| p.total_bytes == payload.len() as u64));
+        assert!(received.iter().any(|p| p.percent > 0.0));
+
+        // Progress is cleared when the transfer completes.
+        assert!(matches!(recorded.last(), Some(None)));
+        assert!(status().await.active_transfer.is_none());
+
+        stop().await;
+        set_auto_accept_for_tests(false);
+        set_progress_handler(Arc::new(|_| {}));
+        let _ = std::fs::remove_dir_all(&save_dir);
+        let _ = std::fs::remove_dir_all(&source_dir);
     }
 }

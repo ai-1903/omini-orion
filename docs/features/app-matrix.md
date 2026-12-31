@@ -1,9 +1,10 @@
 # App Matrix & Workspace Shell
 
 Status: **UI shell refreshed + Omini Net added (2026-12-31)** — OA welcome home page,
-Azure-style top menu bar with animated mega menus, `DropZone` file/folder inputs, and six
-app panels. All nine core modules are implemented in `orion-core`; only the MCP tools are
-pending. See [../mvp.md](../mvp.md).
+Azure-style top menu bar with animated mega menus, `DropZone` + `PathPickerField` inputs,
+live Omini Net transfer progress, Quick Pack tar options, and Batch Unzip filename
+workbench. All nine core modules are implemented in `orion-core` (34 unit tests, 20 Tauri
+commands); only the MCP tools are pending. See [../mvp.md](../mvp.md).
 
 ## Workspace Layout
 
@@ -21,15 +22,23 @@ pending. See [../mvp.md](../mvp.md).
 2. **Animated Mega Menu (`src/components/MegaMenu.tsx`):**
    Clicking any top menu item smoothly reveals a full-width Fluent 2 mega-menu panel with
    backdrop scrim, keyboard (`Esc`) dismissal, and staggered entrance animations for each
-   capability tile.
+   capability tile. While the panel is exiting, the last-opened menu stays rendered
+   (internal `renderedMenu` state) so the content does not flicker away mid-animation —
+   switching menus never flashes an empty panel either.
 3. **OA-style Welcome Home (`src/components/HomePage.tsx`):**
    The first screen welcomes the user with a time-aware greeting, workspace status cards
    (live File Transport service indicator, ready module count, domain overview), and a
    categorized quick-launch app matrix.
 4. **Unified DropZone (`src/components/DropZone.tsx`):**
-   Path inputs across file-oriented apps support drag-and-drop, click-to-select (native
+   Path inputs for archive **sources** support drag-and-drop, click-to-select (native
    dialog when running in Tauri, HTML file input fallback in browser preview), and manual
    path entry.
+5. **PathPickerField (`src/components/PathPickerField.tsx`):**
+   Composite input + browse button for **output / destination** paths — Quick Pack's
+   output archive (`save` mode), Batch Unzip's extraction directory (`folder` mode), and
+   Omini Net's receive directory. Opens native pickers via `tauri-plugin-dialog` in Tauri
+   and falls back to manual entry in browser preview; `DropZone` remains the choice for
+   drag-and-drop inputs.
 
 Every app in the matrix follows the same four-layer pattern:
 
@@ -44,12 +53,12 @@ Every app in the matrix follows the same four-layer pattern:
 
 | Category | App | id | What it does | Core module | Status |
 | --- | --- | --- | --- | --- | --- |
-| File | Quick Pack | `quick-pack` | Pack files/folders into a `.tar.gz` archive | `pack` | UI + core implemented; MCP pending |
-| File | Batch Unzip | `batch-unzip` | Unzip archives in batch using a regular passcode pattern, e.g. `XXX{num}` for `num` in `0..100` | `unzip` | UI + core implemented; MCP pending |
+| File | Quick Pack | `quick-pack` | Pack files/folders into a `.tar` (no compression) or `.tar.gz` archive with a gzip compression level (core 0–9, panel slider 1–9 with quick/standard/extreme presets) and a percentage-only `pack-progress` bar | `pack` | UI + core implemented; MCP pending |
+| File | Batch Unzip | `batch-unzip` | Unzip archives in batch from a password template: numeric `XXX{num}` over a range and/or `{filename}` slices built interactively in `src/apps/batch-unzip/FilenameWorkbench.tsx` from a smart scan (`unzip_scan_dir`) of the archive file names | `unzip` | UI + core implemented; MCP pending |
 | File | File Checksum | `file-checksum` | Drag/select a file to compute MD5 & SHA-256 and live-compare against an expected hash | `checksum` | UI + core implemented; MCP pending |
 | Edit | JSON / YAML | `json-yaml` | View, edit, format, validate, and convert JSON and YAML | `textconf` | UI + core implemented; MCP pending |
 | Tools | QR Code | `qrcode` | Generate SVG QR codes from text or URLs | `qrcode` | UI + core implemented; MCP pending |
-| Network | File Transport | `file-transfer` | Two tabs: **Omini Net** peer-to-peer transfer (LocalSend v2 discovery + HTTPS send/receive, incoming receives confirmed by the global `IncomingTransferBanner`, panel in `src/apps/file-transfer/OminiNetPanel.tsx`) and **HTTP Web Share** folder sharing with a QR link | `transfer`, `localsend` | UI + core implemented; MCP pending |
+| Network | File Transport | `file-transfer` | Two tabs: **Omini Net** peer-to-peer transfer (LocalSend v2 discovery + HTTPS send/receive, live progress/speed card, incoming receives confirmed by the global `IncomingTransferBanner`, panel in `src/apps/file-transfer/OminiNetPanel.tsx`) and **HTTP Web Share** folder sharing with a QR link | `transfer`, `localsend` | UI + core implemented; MCP pending |
 | Intelligence | *(Coming soon)* | — | MCP server status, AI tool orchestration, and automated workflows | — | Planned |
 
 ### Omini Net broadcast convention
@@ -67,6 +76,25 @@ disk. The React side (`src/lib/ominiNet.ts`) queues it and the global
 `src/components/IncomingTransferBanner.tsx` (mounted once in `src/App.tsx`) prompts the
 user to accept or decline; the choice is sent back through the `omininet_respond_incoming`
 Tauri command.
+
+### Omini Net live transfer progress
+
+While a send or receive is in flight, `orion-core::localsend` tracks a `TransferProgress`
+snapshot (direction, peer alias, current file, file counts, transferred/total bytes, speed,
+percent) and both exposes it as `active_transfer` on `OminiNetStatus` and pushes updates
+through the `omininet-progress` event (wired in `setup_progress_handler`). The React side
+(`src/lib/ominiNet.ts`) merges event payloads with status refreshes into a single
+`activeTransfer`, which `OminiNetPanel` renders as a card with a Fluent `ProgressBar`,
+percentage, byte counts, and live speed (`formatSpeed`).
+
+### Batch Unzip filename rules
+
+`unzip_scan_dir` scans a folder of `.zip` files and tokenizes each archive stem into
+contiguous `letters` / `digits` / `separator` / `other` runs (`UnzipScanResult`). The
+`FilenameWorkbench` renders those tokens so the user can build `FilenameSliceRule`s
+(whole token or a single character, indexed from the start or end) that fill the
+`{filename}` placeholder in the password template — combinable with `{num}` in the same
+template. Rules travel through the `batch_unzip` command as `filenameRules`.
 
 ### Offline Web Share page
 
