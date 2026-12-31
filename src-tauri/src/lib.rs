@@ -412,6 +412,10 @@ async fn chatnet_create_agent(
     avatar_color: String,
     system_prompt: Option<String>,
     model_name: Option<String>,
+    description: Option<String>,
+    avatar_image: Option<String>,
+    provider_id: Option<String>,
+    model_id: Option<String>,
 ) -> Result<ChatAgent> {
     chatnet::create_agent(
         name,
@@ -419,6 +423,10 @@ async fn chatnet_create_agent(
         avatar_color,
         system_prompt,
         model_name,
+        description,
+        avatar_image,
+        provider_id,
+        model_id,
     )
     .await
 }

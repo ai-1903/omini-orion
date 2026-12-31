@@ -1,0 +1,434 @@
+.oc-root {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--colorNeutralBackground2);
+}
+.oc-root main,
+.oc-history,
+.oc-work aside {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+}
+.oc-bar {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  background: var(--colorBrandBackground);
+  color: #ffffff;
+  padding: 0 12px;
+  height: 48px;
+  scrollbar-width: none;
+  box-shadow: var(--shadow4);
+  z-index: 1;
+  overflow: auto;
+  flex: none;
+  white-space: nowrap;
+}
+
+.oc-bar nav {
+  display: flex;
+  gap: 2px;
+}
+.oc-root .oc-bar nav button {
+  color: #ffffff;
+  height: 36px;
+  min-width: 0;
+  border: 0;
+  padding: 0 12px;
+  border-radius: var(--borderRadiusMedium);
+  font-weight: var(--fontWeightMedium);
+  background: transparent;
+}
+.oc-root .oc-bar nav button:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+.oc-root .oc-bar nav button:is(:active, [aria-current="page"]) {
+  background: rgba(255, 255, 255, 0.22);
+}
+.oc-stack,
+.oc-root .oc-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.oc-row,
+.oc-between {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.oc-between {
+  justify-content: space-between;
+}
+.oc-page {
+  max-width: 1060px;
+  padding: 28px clamp(16px, 4vw, 56px);
+  margin: auto;
+}
+.oc-picker {
+  padding-bottom: 0;
+}
+.oc-picker > .oc-row {
+  max-width: 260px;
+}
+.oc-split,
+.oc-grid,
+.oc-work {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.oc-split > [role="tablist"] {
+  position: sticky;
+  top: 16px;
+}
+.oc-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.oc-root .oc-editor {
+  padding: clamp(16px, 3vw, 28px);
+}
+.oc-work {
+  height: 100%;
+  grid-template-columns: clamp(220px, 22vw, 310px) minmax(0, 1fr);
+  gap: 0;
+  align-items: stretch;
+  grid-template-rows: minmax(0, 1fr);
+}
+.oc-work aside {
+  background: var(--colorNeutralBackground1);
+  border-right: 1px solid var(--colorNeutralStroke2);
+  padding: 20px 14px;
+  gap: 10px;
+}
+.oc-thread {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--wide) center/cover;
+}
+.oc-column {
+  width: min(900px, 94%);
+  margin: auto;
+  box-sizing: border-box;
+}
+.oc-welcome {
+  display: grid;
+  justify-items: center;
+  margin-top: 26vh;
+  gap: 12px;
+}
+.oc-message {
+  display: flex;
+  gap: 10px;
+  margin: 20px 0;
+}
+.oc-message > .oc-stack {
+  gap: 4px;
+  max-width: 80%;
+}
+.oc-user {
+  justify-content: end;
+}
+.oc-user > .oc-stack {
+  align-items: end;
+}
+.oc-bubble,
+.oc-compose {
+  padding: 12px 16px;
+  border-radius: var(--borderRadiusLarge);
+  background: var(--colorNeutralBackground1);
+  box-shadow: var(--shadow2);
+}
+.oc-user .oc-bubble {
+  background: var(--colorBrandBackground2);
+}
+.oc-message .oc-more {
+  opacity: 0;
+}
+.oc-message:hover .oc-more,
+.oc-message:focus-within .oc-more,
+.oc-message .oc-more[aria-expanded="true"] {
+  opacity: 1;
+}
+.oc-compose {
+  margin: 12px auto 20px;
+  box-shadow: var(--shadow4);
+}
+.oc-compose > .oc-row:first-child:not(:empty) {
+  margin-bottom: 8px;
+}
+@media (orientation: portrait) {
+  .oc-thread {
+    background-image: var(--tall);
+  }
+}
+@media (max-width: 680px) {
+  .oc-bar {
+    padding: 0 6px;
+    gap: 0;
+  }
+  .oc-bar > .oc-row {
+    display: none;
+  }
+  .oc-root .oc-bar nav button {
+    padding-inline: 8px;
+  }
+  .oc-split,
+  .oc-grid,
+  .oc-work {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oc-split > [role="tablist"] {
+    position: static;
+    flex-direction: row;
+    overflow: auto;
+    white-space: nowrap;
+  }
+  .oc-work {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .oc-work aside {
+    flex-direction: row;
+    align-items: center;
+    padding: 8px;
+    white-space: nowrap;
+  }
+  .oc-work aside > .oc-row {
+    min-width: 155px;
+  }
+  .oc-work aside > * {
+    flex-shrink: 0;
+  }
+  .oc-compose {
+    padding: 8px;
+  }
+  .oc-message .oc-more {
+    opacity: 1;
+  }
+}
+.oc-save {
+  position: sticky;
+  top: 0;
+  padding-block: 10px;
+  background: var(--colorNeutralBackground2);
+  z-index: 2;
+}
+.oc-root .oc-split > [role="tablist"] {
+  top: 68px;
+}
+.oc-compose .fui-TagGroup {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.oc-dashboard {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 24px 28px;
+  box-sizing: border-box;
+}
+.oc-dashboard .fui-Card {
+  padding: 20px;
+  border-radius: 12px;
+  gap: 14px;
+}
+.oc-dashboard .oc-hub {
+  background: linear-gradient(115deg, var(--colorBrandBackground2), var(--colorNeutralBackground1));
+}
+.oc-dashboard .oc-between {
+  gap: 16px;
+}
+.oc-agent,
+.oc-details {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+.oc-agent {
+  gap: 14px;
+  flex-wrap: nowrap;
+}
+.oc-details {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.oc-details > .fui-Text {
+  color: var(--colorNeutralForeground3);
+  line-height: 1.5;
+}
+.oc-danger.oc-danger,
+.oc-danger.oc-danger:hover {
+  color: var(--colorPaletteRedForeground1);
+}
+button.oc-delete.oc-delete {
+  background: var(--colorPaletteRedBackground3);
+  color: #fff;
+}
+button.oc-delete.oc-delete:hover {
+  filter: brightness(0.9);
+}
+.oc-conversation {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: var(--borderRadiusMedium);
+  padding-right: 4px;
+}
+.oc-conversation:hover {
+  background: var(--colorNeutralBackground1Hover);
+}
+.oc-conversation[data-current="true"] {
+  background: var(--colorBrandBackground2);
+}
+.oc-conversation > button:first-child {
+  justify-content: start;
+  flex: 1;
+  min-width: 0;
+}
+.oc-conversation > button:first-child > span:last-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oc-bubble {
+  max-width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+}
+.oc-thumb {
+  display: block;
+  border: none;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  max-width: 100%;
+}
+.oc-thumb img {
+  display: block;
+  max-width: min(100%, 240px);
+  max-height: 200px;
+  object-fit: cover;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.oc-full {
+  display: block;
+  margin: auto;
+  max-width: 100%;
+  max-height: 75vh;
+  object-fit: contain;
+}
+.oc-bubble .oc-file {
+  max-width: 100%;
+  gap: 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.oc-bubble > * + * {
+  margin-top: 10px;
+}
+.oc-md {
+  line-height: 1.65;
+}
+.oc-md :where(p, ul, ol, blockquote, hr, h1, h2, h3, h4, .oc-table, .oc-code) {
+  margin: 0.75em 0;
+}
+.oc-md :where(p, li) {
+  white-space: pre-wrap;
+}
+.oc-md :where(h1, h2, h3, h4) {
+  line-height: 1.35;
+  font-weight: 600;
+}
+.oc-md h1 {
+  font-size: 1.55em;
+}
+.oc-md h2 {
+  font-size: 1.35em;
+}
+.oc-md h3 {
+  font-size: 1.18em;
+}
+.oc-md h4 {
+  font-size: 1.05em;
+}
+.oc-md :where(ul, ol) {
+  padding-left: 1.65em;
+}
+.oc-md li + li {
+  margin-top: 0.25em;
+}
+.oc-md blockquote {
+  border-left: 3px solid var(--colorBrandStroke1);
+  padding-left: 12px;
+  color: var(--colorNeutralForeground2);
+}
+.oc-md hr {
+  border: 0;
+  border-top: 1px solid var(--colorNeutralStroke1);
+}
+.oc-md code {
+  font:
+    0.92em/1.6 ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+  background: var(--colorNeutralBackground3);
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+.oc-code {
+  background: var(--colorNeutralBackground2);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: 8px;
+}
+.oc-code .oc-between {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--colorNeutralStroke2);
+}
+.oc-code pre {
+  overflow: auto;
+  margin: 0;
+  padding: 12px;
+  white-space: pre;
+}
+.oc-code pre code {
+  padding: 0;
+  background: transparent;
+}
+.oc-table {
+  overflow-x: auto;
+}
+.oc-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.oc-table th {
+  background: var(--colorNeutralBackground3);
+}
+.oc-table :is(th, td) {
+  text-align: start;
+  padding: 6px 12px;
+  border: 1px solid var(--colorNeutralStroke1);
+  min-width: 4em;
+}
+:is(.oc-md, .oc-md li, .oc-md blockquote) > :first-child {
+  margin-top: 0;
+}
+:is(.oc-md, .oc-md li, .oc-md blockquote) > :last-child {
+  margin-bottom: 0;
+}
+@media (max-width: 680px) {
+  .oc-dashboard {
+    padding: 16px;
+  }
+  .oc-conversation {
+    max-width: 200px;
+  }
+}

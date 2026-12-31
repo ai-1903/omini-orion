@@ -5,6 +5,7 @@ import { isTauri } from "@tauri-apps/api/core";
 
 const params = new URLSearchParams(window.location.search);
 const DiffWindowView = React.lazy(() => import("./apps/chat-network/DiffWindowView"));
+const OminiChatApp = React.lazy(() => import("./apps/chat-network/OminiChatApp"));
 const App = React.lazy(() => import("./App"));
 
 document.documentElement.lang = "zh-CN";
@@ -41,6 +42,8 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
       <React.Suspense fallback={null}>
         {params.get("window") === "chatnet-diff"
           ? <DiffWindowView versionId={params.get("versionId") ?? ""} />
+          : params.get("window") === "omini-chat" ? <OminiChatApp />
+          : params.get("window") === "chatnet-console" ? <OminiChatApp initialView="console" />
           : <App />}
       </React.Suspense>
     </FluentProvider>

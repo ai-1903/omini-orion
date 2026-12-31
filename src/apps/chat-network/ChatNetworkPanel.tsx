@@ -3,7 +3,7 @@ import {
   Avatar, Badge, Button, Caption1, Card, Tab, TabList, Text, Title2, makeStyles, tokens,
 } from "@fluentui/react-components";
 import {
-  Add20Regular, ArrowLeft20Regular, ArrowSync20Regular, Bot20Regular, Database20Regular, Desktop24Regular,
+  Add20Regular, ArrowLeft20Regular, ArrowSync20Regular, Bot20Regular, Chat20Regular, Database20Regular, Desktop24Regular,
   Laptop24Regular, Globe20Regular, Phone24Regular, PhoneLaptop20Regular,
   Server24Regular, Share20Regular, Tablet24Regular,
 } from "@fluentui/react-icons";
@@ -18,6 +18,18 @@ import { call, isTauri } from "../../lib/ipc";
 
 const narrowScreen = "(max-width: 760px)";
 const narrow = `@media ${narrowScreen}` as const;
+
+/** Resolves an agent avatar image (data URL, absolute URL, or hub-relative path). */
+function avatarSrc(avatarImage: string | null, consoleUrl: string | null): string | undefined {
+  if (!avatarImage) return undefined;
+  if (avatarImage.startsWith("data:") || avatarImage.startsWith("http://") || avatarImage.startsWith("https://")) {
+    return avatarImage;
+  }
+  if (avatarImage.startsWith("/") && consoleUrl) {
+    try { return new URL(avatarImage, consoleUrl).href; } catch { return undefined; }
+  }
+  return undefined;
+}
 
 const useWorkspaceStyles = makeStyles({
   page: {
@@ -83,7 +95,10 @@ export default function ChatNetworkPanel({ onBack, ref }: { onBack?: () => void;
     <Text role="status">{error || "正在读取聊天网络状态…"}</Text>
     <Button onClick={onBack}>返回工作台</Button>
   </main>;
-  const {running,devices,agents,versions,hubs,consoleUrl} = status;
+  const {running,devices,agents,versions,hubs} = status;
+  const dev = window.location.port === "1420";
+  const chatUrl = dev ? `${window.location.origin}/?window=omini-chat` : status.chatUrl;
+  const consoleUrl = dev ? `${window.location.origin}/?window=chatnet-console` : status.consoleUrl;
   const primary = status.primaryHubName || hubs.find(h => h.isPrimary)?.name || "未设置";
   const conflicts = versions.filter(v => v.opType==="conflict" && !v.resolved).length;
   const discovered = scan?.filter(h => !h.isSelf && !hubs.some(p => p.hubId===h.hubId || (p.ip===h.ip && p.port===h.port)));
@@ -107,6 +122,11 @@ export default function ChatNetworkPanel({ onBack, ref }: { onBack?: () => void;
           {status.dbEncrypted && <Badge color="success" appearance="tint">SQLCipher 加密存储</Badge>}
           {!isTauri() && <Caption1 className={s.muted}>交互预览 · 刷新后重置</Caption1>}
           {running && consoleUrl && <div className={s.row}>
+            <Button appearance="primary" icon={<Chat20Regular/>} disabled={!chatUrl} onClick={() => {
+              if (!chatUrl) return;
+              if (isTauri()) void run(() => call("open_external_url", { url: chatUrl }));
+              else window.open(chatUrl, "_blank", "noopener,noreferrer");
+            }}>打开 AI 聊天</Button>
             <Button icon={<Globe20Regular/>} onClick={() => {
               if (isTauri()) void run(() => call("open_external_url", { url: consoleUrl }));
               else window.open(consoleUrl, "_blank", "noopener,noreferrer");
@@ -173,10 +193,13 @@ export default function ChatNetworkPanel({ onBack, ref }: { onBack?: () => void;
             {!agents.length && <Text>暂无智能体。</Text>}
             {agents.map((a,i) => {
               const owner = a.lockedByDeviceName || a.lockedByDeviceId;
+              const imageSrc = avatarSrc(a.avatarImage, status.consoleUrl);
               return <Row key={a.uuid} index={i}>
-                <Avatar name={a.name} initials={a.avatarText} color={avatarColor(a.avatarColor)} size={40}/>
+                <Avatar name={a.name} initials={a.avatarText} color={avatarColor(a.avatarColor)} size={40}
+                  image={imageSrc ? {src: imageSrc} : undefined}/>
                 <div className={s.stack}>
                   <div className={s.row}><Text weight="semibold">{a.name}</Text><Badge color="informative" appearance="outline">独立存储</Badge></div>
+                  {a.description && <Caption1 className={s.muted}>{a.description}</Caption1>}
                   <div className={s.row}><span className={s.mono}>{a.uuid}</span><Copy label="复制 UUID" value={a.uuid}/></div>
                   <div className={s.row}><Caption1>TCP 互斥锁</Caption1>
                     <Badge appearance="tint" color={owner ? "brand":"success"}>{owner ? `已锁定 · 由 ${owner} 占用`:"空闲"}</Badge>

@@ -25,13 +25,14 @@ panels — all implemented:
 | Tools | QR Code | **QR Studio** (`qrcode_generate`): text, URL, and WiFi (`WIFI:...`) payloads; solid, vertical-gradient, or image-mask foreground; background color or transparent; dot shapes (square/rounded/dot/diamond) and eye shapes (square/rounded/circle) with an independent eye color; quiet-zone margin; L/M/Q/H error correction; export as SVG or PNG |
 | Network | Download Assistant | Motrix-style download manager driven by an external `aria2c` sidecar subprocess controlled over localhost JSON-RPC 2.0 (aria2 never linked, MIT preserved): HTTP/HTTPS + Magnet + `.torrent` tasks with pause/resume/remove, live speed/progress, and preferences (default dir, ask-dir-each-time, concurrency, split, speed limits, proxy, RPC port, custom `aria2c` path) in `设置 → 下载助理`. Binary lookup (`downloader::find_aria2c`) probes a bundled sidecar next to the executable before `PATH`. MCP: `download_status`, `download_add_uri` |
 | Intelligence | MCP Server | Manage the local MCP Streamable HTTP server (`127.0.0.1:19317/mcp`): start/stop, copy the connection config, and view the 18 exposed tools (`src/apps/mcp/McpPanel.tsx`) |
-| Intelligence | 聊天网络 (Chat Network) | **Omini Chat Net** — the centralized structured storage & sync hub for Omini Chat clients: SQLCipher-encrypted local database (devices, agents, append-only sync version history), invite-code/QR pairing, per-agent TCP write locks with heartbeat TTL, LAN multi-hub replication with a designated Primary Hub, a built-in Fluent 2 web console on `127.0.0.1:19420`, a dedicated diff child window for conflict resolution, the global danger-highlighted `DeleteAuthBanner` for authorized deletes, and 5 MCP tools (`chatnet_*`). See [features/chat-network.md](features/chat-network.md) |
+| Intelligence | 聊天网络 (Chat Network) | **Omini Chat Net** — the centralized structured storage & sync hub for Omini Chat clients: SQLCipher-encrypted local database (devices, agents, append-only sync version history), invite-code/QR pairing, per-agent TCP write locks with heartbeat TTL, LAN multi-hub replication with a designated Primary Hub, dual local HTTP servers (**web console + REST API** on `127.0.0.1:9501` with localhost CORS, **integrated Omini Chat** on `127.0.0.1:9500`), unified real Fluent 2 React views (`?window=omini-chat`, `?window=chatnet-console`) sharing the Microsoft Blue top bar and `AgentStudioView`, multi-provider/multi-model configuration (Provider & Model drawers, auto model scan, enable toggles, connectivity tests, portable provider sync), the 7-section **Agent Studio** (Basic, Character Design with example dialogue pairs / relationship cards / user profile, Prompts with datetime injection and 12 template variables, Memory, Local Tools, Custom Request, Regex Replacement), Omini Chat conversation features (multimodal attachments with thumbnail + lightbox, Markdown with copyable code blocks, per-message variants with `edit` / `edit-resend` / `regenerate`, conversation rename/pin/regenerate-title/duplicate/move/delete), a dedicated diff child window for conflict resolution, the global danger-highlighted `DeleteAuthBanner` for authorized deletes, and 5 MCP tools (`chatnet_*`). See [features/chat-network.md](features/chat-network.md) |
 
 Under the hood:
 
-- **Core engine** — `crates/orion-core`, pure Rust, 12 modules (`brand`, `chatnet`,
-  `checksum`, `downloader`, `error`, `localsend`, `mcp`, `pack`, `qrcode`, `textconf`,
-  `transfer`, `unzip`), unit-tested: **57 passed** (`cargo test -p orion-core`). The `checksum` module streams
+- **Core engine** — `crates/orion-core`, pure Rust, 14 modules (`brand`, `chat_web`,
+  `chatnet`, `chatnet_console`, `checksum`, `downloader`, `error`, `localsend`, `mcp`,
+  `pack`, `qrcode`, `textconf`, `transfer`, `unzip`), unit-tested: **72 passed**
+  (`cargo test -p orion-core`). The `checksum` module streams
   files in 64 KiB chunks so large files never load into memory; the `localsend` module
   implements Omini Net (LocalSend v2-compatible discovery, HTTPS transfer, live
   `TransferProgress` reporting, and pending-transfer confirmation); the `pack` module packs
@@ -42,8 +43,13 @@ Under the hood:
   `aria2.addTorrent`, pause/resume/remove, global stats) while keeping aria2 out of the
   binary so the crate stays MIT; the `chatnet` module implements the Omini Chat Net hub —
   a SQLCipher-encrypted database, invite/pairing flow, per-agent TCP write locks, the
-  append-only version history with conflict detection, multi-hub replication, the REST
-  API, and the built-in Fluent 2 web console on `127.0.0.1:19420`; the `brand` module embeds the
+  append-only version history with conflict detection, multi-hub replication, the dual
+  local HTTP servers (`127.0.0.1:9501` web console + REST API with localhost CORS and
+  `127.0.0.1:9500` integrated Omini Chat, both under `/api/chatnet/v1/*` with the chat
+  port also aliasing `/api/chat/...`), multi-provider/multi-model management (model
+  scan, connectivity probes, portable `export-sync`), Agent Studio config, message
+  variants, and conversation history; the `chatnet_console` and `chat_web` modules
+  render the offline Fluent 2 HTML for those two ports; the `brand` module embeds the
   single-source `brand.json` registry (proper nouns, `repoUrl`, `poweredByUrl`) plus the
   Omini SVG wordmark for the offline share page; the `mcp` module serves the MCP
   Streamable HTTP endpoint on `127.0.0.1:19317/mcp` with 23 tools covering all ORION

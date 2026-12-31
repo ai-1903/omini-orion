@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  Avatar, Badge, Button, Field, Input, Select, Spinner, Tab, TabList, Textarea, Title2, tokens,
+  Avatar, Badge, Button, Field, Input, Dropdown, Option, Spinner, Tab, TabList, Textarea, Title2, tokens,
 } from "@fluentui/react-components";
 import { ArrowSync20Regular } from "@fluentui/react-icons";
 import { PageEnter } from "../../components/Motion";
@@ -98,14 +98,16 @@ export function avatarColor(color:string): Color {
 }
 
 export function CreateAgent({close}: {close: () => void}) {
-  const [systemPrompt,setPrompt] = useState("");
   const [modelName,setModel] = useState("");
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
   const s = useStyles();
   const [name, rename] = useState("");
+  const [description, setDescription] = useState("");
   const [letters, setLetters] = useState("");
   const [color, recolor] = useState<Color>("blue");
+  const [avatarMode, setAvatarMode] = useState<"text"|"image">("text");
+  const [avatarImage, setAvatarImage] = useState("");
   const initials = letters.trim() || [...name.trim()].slice(0,2).join("");
   return <Modal title="新建智能体" close={close} actions={<>
     <Button onClick={close}>取消</Button>
@@ -116,20 +118,48 @@ export function CreateAgent({close}: {close: () => void}) {
       if (!name.trim() || busy) return;
       setBusy(true);
       try {
-        await chatnetCreateAgent({name:name.trim(),avatarText:initials,avatarColor:color,systemPrompt,modelName:modelName.trim()});
+        await chatnetCreateAgent({
+          name:name.trim(), avatarText:initials, avatarColor:color,
+          description:description.trim(),
+          avatarImage:avatarMode === "image" && avatarImage ? avatarImage : null,
+          providerId:null, modelId:null, modelName:modelName.trim(),
+        });
         close();
       } catch (e) { setError(chatError(e)); setBusy(false); }
     }}>
-      <Avatar size={56} name={name} initials={initials || undefined} color={color}/>
-      <Field label="智能体名称" required><Input maxLength={32} value={name} onChange={(_,d) => rename(d.value)}/></Field>
-      <Field label="头像缩写"><Input placeholder="默认取名称前两个字" maxLength={2} value={letters} onChange={(_,d) => setLetters(d.value)}/></Field>
-      <Field label="头像颜色" hint="创建后将自动分配 UUID 和独立存储空间。">
-        <Select value={color} onChange={(_,d) => recolor(d.value as Color)}>
-          {Object.entries(colors).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
-        </Select>
+      <Avatar size={64} name={name} initials={initials || undefined} color={color}
+        image={avatarMode === "image" && avatarImage ? {src: avatarImage} : undefined}/>
+      <Field label="头像类型">
+        <Dropdown value={avatarMode === "text" ? "文字头像" : "图片头像"} selectedOptions={[avatarMode]}
+          onOptionSelect={(_,d) => setAvatarMode(d.optionValue === "image" ? "image" : "text")}>
+          <Option value="text">文字头像</Option>
+          <Option value="image">图片头像</Option>
+        </Dropdown>
       </Field>
-      <Field label="系统提示词（可选）"><Textarea value={systemPrompt} onChange={(_,d) => setPrompt(d.value)}/></Field>
-      <Field label="模型名称（可选）"><Input value={modelName} onChange={(_,d) => setModel(d.value)}/></Field>
+      {avatarMode === "text" ? <>
+        <Field label="头像文字"><Input placeholder="默认取名称前两个字" maxLength={2} value={letters} onChange={(_,d) => setLetters(d.value)}/></Field>
+        <Field label="头像颜色" hint="创建后将自动分配 UUID 和独立存储空间。">
+          <Dropdown value={colors[color]} selectedOptions={[color]}
+            onOptionSelect={(_,d) => recolor(avatarColor(d.optionValue ?? ""))}>
+            {Object.entries(colors).map(([key,label]) => <Option key={key} value={key}>{label}</Option>)}
+          </Dropdown>
+        </Field>
+      </> : <Field label="头像图片" hint="支持 PNG、JPEG、WebP、GIF，保存至 File/Pictures/avatars/。">
+        <input type="file" accept="image/png,image/jpeg,image/webp,image/gif"
+          onChange={event => {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => setAvatarImage(String(reader.result || ""));
+            reader.onerror = () => setError("读取图片失败，请重新选择。");
+            reader.readAsDataURL(file);
+          }}/>
+      </Field>}
+      <Field label="角色名称" required><Input maxLength={32} value={name} onChange={(_,d) => rename(d.value)}/></Field>
+      <Field label="角色描述" hint="用于角色扮演定位，会显示在聊天欢迎页。">
+        <Textarea value={description} onChange={(_,d) => setDescription(d.value)}/>
+      </Field>
+      <Field label="默认模型（可选）"><Input placeholder="例如：gpt-4o" value={modelName} onChange={(_,d) => setModel(d.value)}/></Field>
       {error && <span role="alert" className={s.dangerIcon}>{error}</span>}
     </form>
   </Modal>;

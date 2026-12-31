@@ -12,6 +12,7 @@ export interface ChatAgent {
   uuid: string; name: string; avatarText: string; avatarColor: string;
   systemPrompt: string; modelName: string; lockedByDeviceId: string | null;
   lockedByDeviceName: string | null; lockExpiresAtMs: number | null; createdAtMs: number;
+  description: string; avatarImage: string | null; providerId: string | null; modelId: string | null;
 }
 export interface ChatVersion {
   versionId: string; parentId: string | null; agentUuid: string; agentName: string;
@@ -31,12 +32,12 @@ export interface PendingDeleteAuth {
 }
 export interface ChatNetStatus {
   running: boolean; broadcastName: string; storageDir: string; dbEncrypted: boolean;
-  consoleUrl: string | null; port: number; primaryHubName: string;
+  consoleUrl: string | null; chatUrl: string | null; port: number; primaryHubName: string;
   devices: ChatDevice[]; agents: ChatAgent[]; versions: ChatVersion[];
   hubs: ChatHubPeer[]; pendingDeletes: PendingDeleteAuth[];
 }
 export type Strategy = "local" | "remote" | "ai";
-type AgentInput = Pick<ChatAgent, "name" | "avatarText" | "avatarColor" | "systemPrompt" | "modelName">;
+type AgentInput = Pick<ChatAgent, "name" | "avatarText" | "avatarColor" | "description" | "avatarImage" | "providerId" | "modelId" | "modelName">;
 
 export function actorLabel(actor:string) {
   if (actor === "ai:mcp") return "AI (MCP)";
@@ -59,17 +60,20 @@ function previewState(): ChatNetStatus {
   const agents = ["工作助理", "灵感笔记", "旅行规划师"].map((name,i) => ({
     uuid: crypto.randomUUID(), name, avatarText: name.slice(0,2), avatarColor: ["blue","purple","teal"][i],
     systemPrompt: "", modelName: "", createdAtMs: now, ...unlocked,
+    description: ["帮你整理日程与待办的工作伙伴。", "随时记录闪现的灵感。", "为你规划轻松愉快的旅程。"][i],
+    avatarImage: null, providerId: null, modelId: null,
     ...(!i && {lockedByDeviceId:"dev-1", lockedByDeviceName:"iPhone", lockExpiresAtMs:now+600000}),
   }));
   return {
     running:true, broadcastName:BRAND.ominiChatNet.name, storageDir:"~/Documents/"+BRAND.ominiChatNet.chatProductName,
-    port:19420, dbEncrypted:true, consoleUrl:new URL("?preview=chatnet", window.location.href).href, primaryHubName:"本机中枢", pendingDeletes:[],
+    port:9501, dbEncrypted:true, consoleUrl:new URL("?preview=chatnet", window.location.href).href,
+    chatUrl:new URL("?preview=chat", window.location.href).href, primaryHubName:"本机中枢", pendingDeletes:[],
     devices:["iPhone","工作室电脑","平板电脑"].map((name,i) => ({
       name, deviceId:"dev-"+(i+1), deviceType:["phone","desktop","tablet"][i], online:i!==2,
       ip:"192.168.1.2"+i, mac:"DA:62:91:7B:05:1"+i, lockedAgentName:i ? null : agents[0].name, pairedAtMs:now,
     })),
     hubs:["本机中枢","工作室中枢"].map((name,i) => ({
-      name, hubId:String(i), ip:"192.168.1.1"+i, port:19420, isSelf:!i, isPrimary:!i,
+      name, hubId:String(i), ip:"192.168.1.1"+i, port:9501, isSelf:!i, isPrimary:!i,
       connected:true, syncStatus:"已同步", latencyMs:i*3,
     })),
     agents, versions:["conflict","ai","edit","remove","conflict","create"].map((opType,i) => ({
@@ -142,6 +146,7 @@ export const chatnetStart = (port:number|null = null) => mutate("chatnet_start",
   s.running = true;
   s.port = port ?? s.port;
   s.consoleUrl = new URL("?preview=chatnet", window.location.href).href;
+  s.chatUrl = new URL("?preview=chat", window.location.href).href;
   return s;
 });
 function unlock(s:ChatNetStatus, uuid:string) {
@@ -152,6 +157,7 @@ function unlock(s:ChatNetStatus, uuid:string) {
 export const chatnetStop = () => mutate("chatnet_stop",{},s => {
   s.running = false;
   s.consoleUrl = null;
+  s.chatUrl = null;
   s.agents.forEach(a => unlock(s,a.uuid));
 });
 export async function chatnetCreateInvite(kind:ChatInvite["kind"]): Promise<ChatInvite> {
@@ -178,7 +184,7 @@ export const chatnetRemoveDevice = (deviceId:string) => mutate("chatnet_remove_d
   return s;
 });
 export const chatnetCreateAgent = (input:AgentInput) => mutate("chatnet_create_agent",input,s => {
-  const agent = {...input,...unlocked,uuid:crypto.randomUUID(),createdAtMs:Date.now()};
+  const agent: ChatAgent = {...input,systemPrompt:"",...unlocked,uuid:crypto.randomUUID(),createdAtMs:Date.now()};
   s.agents = [agent,...s.agents];
   return agent;
 });
