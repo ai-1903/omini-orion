@@ -1,4 +1,5 @@
 export type AppId =
+  | "chat-network"
   | "download-assistant"
   | "file-transfer"
   | "quick-pack"
@@ -20,6 +21,7 @@ export type MenuCategoryId =
 export type TopMenuId = "omini" | MenuCategoryId;
 
 export type IconName =
+  | "chat"
   | "download"
   | "transfer"
   | "pack"

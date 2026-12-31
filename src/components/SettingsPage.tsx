@@ -50,7 +50,7 @@ function About({ version }: { version: string }) {
   return (
     <Card className={styles.card}>
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
-        <img src={icon} width={84} height={84} alt="" style={{ borderRadius: 18 }} />
+        <img src={icon} width={84} height={84} alt="" style={{ borderRadius: "22%", boxShadow: tokens.shadow8 }} />
         <Title3>{BRAND.product.name}</Title3>
         <Badge appearance="tint">v{version}</Badge>
         <Link href={BRAND.product.repoUrl} target="_blank" rel="noopener noreferrer">项目仓库</Link>

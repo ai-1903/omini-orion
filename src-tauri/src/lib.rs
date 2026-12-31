@@ -262,12 +262,16 @@ async fn settings_update(app: AppHandle, settings: AppSettings) -> Result<AppSet
             .map(|window| !window.is_visible().unwrap_or(false))
             .unwrap_or(true);
         if hidden {
-            let policy = if settings.hide_dock_in_background {
-                tauri::ActivationPolicy::Accessory
-            } else {
+            let show_in_dock = !settings.hide_dock_in_background;
+            let policy = if show_in_dock {
                 tauri::ActivationPolicy::Regular
+            } else {
+                tauri::ActivationPolicy::Accessory
             };
             let _ = app.set_activation_policy(policy);
+            if show_in_dock {
+                restore_macos_dock_icon();
+            }
         }
     }
 
@@ -337,11 +341,43 @@ async fn omininet_respond_incoming(session_id: String, accept: bool) -> Result<(
     localsend::respond_incoming(&session_id, accept).await
 }
 
+/// Re-applies the Omini Orion Dock icon.
+///
+/// Switching `NSApplication` between `Accessory` and `Regular` makes AppKit reset the
+/// Dock icon of an unbundled binary (`tauri dev`) to the generic `exec` icon, so the
+/// icon is set explicitly after every activation-policy switch (and once at startup).
+#[cfg(target_os = "macos")]
+fn restore_macos_dock_icon() {
+    use objc2::AnyThread;
+    use objc2_app_kit::{NSApplication, NSImage};
+    use objc2_foundation::{MainThreadMarker, NSData};
+
+    // Static application icons (see `src-tauri/icons`), embedded at compile time.
+    static ICON_PNG: &[u8] = include_bytes!("../icons/icon.png");
+
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    let data = NSData::with_bytes(ICON_PNG);
+    // SAFETY: `initWithData:` is the designated initializer on the freshly allocated
+    // `NSImage` instance, and we are on the main thread (checked above).
+    let Some(image) = NSImage::initWithData(NSImage::alloc(), &data) else {
+        return;
+    };
+    let app = NSApplication::sharedApplication(mtm);
+    // SAFETY: `setApplicationIconImage:` is a plain AppKit setter; called on the main
+    // thread.
+    unsafe { app.setApplicationIconImage(Some(&image)) };
+}
+
 /// Shows, unminimizes, and focuses the main window.
 fn show_main_window(app: &AppHandle) {
     // Bring the app back into the Dock and foreground before showing the window.
     #[cfg(target_os = "macos")]
-    let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
+    {
+        let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
+        restore_macos_dock_icon();
+    }
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
         let _ = window.unminimize();
@@ -577,6 +613,12 @@ pub fn run() {
                 if settings::hide_dock_in_background() {
                     let _ = app.handle().set_activation_policy(tauri::ActivationPolicy::Accessory);
                 }
+            }
+            // Apply the custom Dock icon on startup when the window is visible so the
+            // Dock never shows the generic `exec` icon in `tauri dev`.
+            #[cfg(target_os = "macos")]
+            if !launched_silently {
+                restore_macos_dock_icon();
             }
 
             if stored_settings.auto_start_omininet {

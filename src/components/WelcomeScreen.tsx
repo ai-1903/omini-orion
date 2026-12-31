@@ -26,7 +26,7 @@ export default function WelcomeScreen({ onStart, saving, error }: {
   return (
     <PageEnter>
       <main className={styles.page}>
-        <img src={icon} width={112} height={112} alt="" style={{ borderRadius: 26, boxShadow: tokens.shadow16 }} />
+        <img src={icon} width={112} height={112} alt="" style={{ borderRadius: "22%", boxShadow: tokens.shadow8 }} />
         <div className={styles.brand}>
           <img src={logo} alt={BRAND.org.name} height={24} />
           {BRAND.product.name.slice(BRAND.org.name.length).trim()}

@@ -140,8 +140,9 @@ pub struct DownloadStatus {
 
 /// Locates the `aria2c` executable.
 ///
-/// A non-empty `custom_path` that points to a file wins; otherwise `PATH` and the
-/// common macOS/Linux/Windows install locations are probed.
+/// A non-empty `custom_path` that points to a file wins; otherwise a bundled sidecar
+/// next to the executable, `PATH`, and the common macOS/Linux/Windows install
+/// locations are probed, in that order.
 pub fn find_aria2c(custom_path: &str) -> Option<PathBuf> {
     let custom = custom_path.trim();
     if !custom.is_empty() {
@@ -152,6 +153,18 @@ pub fn find_aria2c(custom_path: &str) -> Option<PathBuf> {
     }
 
     let exe = if cfg!(windows) { "aria2c.exe" } else { "aria2c" };
+    // Prefer a bundled sidecar next to the executable (Tauri `externalBin`), then
+    // the `binaries` subdirectory, so release builds work with zero install.
+    if let Ok(current) = std::env::current_exe() {
+        if let Some(exe_dir) = current.parent() {
+            for dir in [exe_dir.to_path_buf(), exe_dir.join("binaries")] {
+                let candidate = dir.join(exe);
+                if candidate.is_file() {
+                    return Some(candidate);
+                }
+            }
+        }
+    }
     if let Some(path_var) = std::env::var_os("PATH") {
         for dir in std::env::split_paths(&path_var) {
             let candidate = dir.join(exe);

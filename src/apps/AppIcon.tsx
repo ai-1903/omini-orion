@@ -5,6 +5,7 @@ import {
   Archive24Regular,
   FolderZip24Regular,
   ShieldCheckmark24Regular,
+  ChatMultiple24Regular,
   Code24Regular,
   Sparkle24Regular,
   QrCode24Regular,
@@ -12,6 +13,7 @@ import {
 import type { IconName } from "./types";
 
 const ICONS: Record<IconName, ReactElement> = {
+  chat: <ChatMultiple24Regular />,
   download: <ArrowDownload24Regular />,
   transfer: <ArrowUpload24Regular />,
   pack: <Archive24Regular />,

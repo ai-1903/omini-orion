@@ -7,7 +7,8 @@ with animated mega menus, split Settings & About page (General / 下载助理 / 
 options, Batch Unzip filename workbench, QR Studio styling, the Motrix-style Download
 Assistant over an external `aria2c` sidecar, and the local MCP Streamable HTTP server.
 All eleven core modules are implemented in `orion-core` (53 unit tests, 38 Tauri
-commands, 8 apps, 18 MCP tools). See [../mvp.md](../mvp.md).
+commands, 9 apps — 8 implemented + 1 placeholder — 18 MCP tools). See
+[../mvp.md](../mvp.md).
 
 ## Workspace Layout
 
@@ -87,6 +88,7 @@ Every app in the matrix follows the same four-layer pattern:
 | Network | File Transport | `file-transfer` | Two tabs: **Omini Net** peer-to-peer transfer (LocalSend v2 discovery + HTTPS send/receive, live progress/speed card, incoming receives confirmed by the global `IncomingTransferBanner`, panel in `src/apps/file-transfer/OminiNetPanel.tsx`) and **HTTP Web Share** folder sharing with a QR link | `transfer`, `localsend` | UI + core + MCP |
 | Network | Download Assistant | `download-assistant` | Motrix-style download manager: spawns the external `aria2c` binary and controls it over localhost JSON-RPC 2.0; HTTP/HTTPS, Magnet, and `.torrent` tasks with pause/resume/remove, live speed/progress, and the `设置 → 下载助理` preferences tab (`src/apps/download-assistant/DownloadAssistantPanel.tsx`, `src/components/DownloadPreferences.tsx`) | `downloader` | UI + core + MCP (`download_status`, `download_add_uri`) |
 | Intelligence | MCP Server | `mcp-server` | Manage the local MCP Streamable HTTP server on `127.0.0.1:19317/mcp`: start/stop, copy the connection config, and browse the 18 exposed tools (`src/apps/mcp/McpPanel.tsx`) | `mcp` | UI + core implemented (self-managed via `mcp_*` Tauri commands) |
+| Intelligence | 聊天网络 (Chat Network) | `chat-network` | Placeholder for a multi-node / agent chat collaboration network — renders a coming-soon tile (`tag: 即将上线`); no core module yet | — | Placeholder registered in the catalog |
 
 ### Omini Net broadcast convention
 
@@ -153,8 +155,10 @@ The Download Assistant (`crates/orion-core/src/downloader.rs`, panel in
 external **`aria2c`** binary as a subprocess and drives it over **localhost JSON-RPC 2.0**
 (port from settings, default `16800`, authenticated with an `aria2.rpc-secret` token).
 aria2 is never linked into the binary, so `orion-core` keeps its MIT license. The engine
-auto-detects `aria2c` on `PATH` (plus well-known install locations) or uses the custom
-path from settings, waits up to 3 seconds for `aria2.getVersion` to answer, and shuts
+resolves the binary through `downloader::find_aria2c`: a non-empty custom path from
+settings wins, then a bundled sidecar next to the executable (and its `binaries/`
+subdirectory) is probed **before** `PATH`, followed by the common install locations —
+so release builds work with zero install. It waits up to 3 seconds for `aria2.getVersion` to answer, and shuts
 down with `aria2.shutdown` then a kill. Tasks cover HTTP/HTTPS URIs, Magnet links, and
 `.torrent` files (`aria2.addUri` / `aria2.addTorrent`), with pause/resume/remove,
 pause-all/resume-all, and purge-stopped controls plus live `aria2.getGlobalStat` /
@@ -188,8 +192,12 @@ generated markup) or PNG (canvas rasterization) from `src/apps/qrcode/QrCodePane
   `退出` (`setup_tray`); left-click re-opens the main window. Windows attaches no menu bar
   — the tray menu is the native entry point there.
 - macOS background mode uses `ActivationPolicy::Accessory` (hide Dock) per the
-  hide-Dock-in-background setting; autostart uses `tauri-plugin-autostart` and launches
-  with `--silent` to start hidden in the tray.
+  hide-Dock-in-background setting; whenever the policy transitions back to
+  `Regular` (showing the window again), `src-tauri` restores the macOS Dock icon
+  via `restore_macos_dock_icon`, since AppKit otherwise resets an unbundled
+  binary's icon to the generic `exec` glyph. Autostart uses
+  `tauri-plugin-autostart` and launches with `--silent` to start hidden in the
+  tray.
 
 ### App icons
 

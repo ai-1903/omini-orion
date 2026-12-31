@@ -23,6 +23,7 @@ import MegaMenu from "./components/MegaMenu";
 import { PageEnter } from "./components/Motion";
 import { call, isTauri } from "./lib/ipc";
 
+const ChatNetworkPanel = lazy(() => import("./apps/chat-network/ChatNetworkPanel"));
 const DownloadAssistantPanel = lazy(() => import("./apps/download-assistant/DownloadAssistantPanel"));
 const FileTransferPanel = lazy(() => import("./apps/file-transfer/FileTransferPanel"));
 const QuickPackPanel = lazy(() => import("./apps/quick-pack/QuickPackPanel"));
@@ -262,7 +263,9 @@ export default function App() {
                 </div>
 
                 <Card appearance="outline" className={styles.panelCard} style={app.id === "qrcode" ? { overflow: "visible" } : undefined}>
-                  {app.id === "download-assistant" ? (
+                  {app.id === "chat-network" ? (
+                    <ChatNetworkPanel />
+                  ) : app.id === "download-assistant" ? (
                     <DownloadAssistantPanel settings={data.settings.downloader} onSettings={() => openSettings("downloader")} />
                   ) : app.id === "file-transfer" ? (
                     <FileTransferPanel service={service} onUrl={setActiveTransferUrl} />

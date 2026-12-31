@@ -74,7 +74,7 @@ export default function DownloadPreferences({ settings, saving, error, save }: P
         {toggle("askDirEachTime", "每次新建任务时询问下载地址")}
       </Card>
       <Card className={styles.group}>
-        <Subtitle1>连接与速度（参考 Motrix）</Subtitle1>
+        <Subtitle1>连接与速度</Subtitle1>
         <div className={styles.grid}>
           {numeric("maxConcurrentDownloads", "最大同时下载任务数", 16)}
           {numeric("maxConnectionPerServer", "单服务器最大连接数", 16)}

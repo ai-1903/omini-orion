@@ -12,7 +12,9 @@ with animated Fluent 2 **Mega Menus** (`Omini`, `File`, `Edit`, `Tools`, `Networ
 `Intelligence`), unified drag-and-drop `DropZone` inputs for sources plus
 `PathPickerField` browse fields for output/destination paths, a left-right split
 **Settings & About** page (`src/components/SettingsPage.tsx`) with General,
-**下载助理 (Downloader)**, and About sections, and eight app panels:
+**下载助理 (Downloader)**, and About sections, and nine app panels — eight
+implemented plus the `聊天网络` (`chat-network`) placeholder registered under
+**Intelligence**:
 
 | Category | App | What works today |
 | --- | --- | --- |
@@ -22,8 +24,9 @@ with animated Fluent 2 **Mega Menus** (`Omini`, `File`, `Edit`, `Tools`, `Networ
 | File | File Checksum | Drag/select a file to compute MD5 & SHA-256 and live-compare against an expected hash (streaming Rust `checksum` module via `file_checksum`; `src/lib/hash.ts` browser preview) |
 | Edit | JSON / YAML | Open/save a file, edit in a text area, format, validate, convert JSON ↔ YAML |
 | Tools | QR Code | **QR Studio** (`qrcode_generate`): text, URL, and WiFi (`WIFI:...`) payloads; solid, vertical-gradient, or image-mask foreground; background color or transparent; dot shapes (square/rounded/dot/diamond) and eye shapes (square/rounded/circle) with an independent eye color; quiet-zone margin; L/M/Q/H error correction; export as SVG or PNG |
-| Network | Download Assistant | Motrix-style download manager driven by an external `aria2c` sidecar subprocess controlled over localhost JSON-RPC 2.0 (aria2 never linked, MIT preserved): HTTP/HTTPS + Magnet + `.torrent` tasks with pause/resume/remove, live speed/progress, and preferences (default dir, ask-dir-each-time, concurrency, split, speed limits, proxy, RPC port, custom `aria2c` path) in `设置 → 下载助理`. MCP: `download_status`, `download_add_uri` |
+| Network | Download Assistant | Motrix-style download manager driven by an external `aria2c` sidecar subprocess controlled over localhost JSON-RPC 2.0 (aria2 never linked, MIT preserved): HTTP/HTTPS + Magnet + `.torrent` tasks with pause/resume/remove, live speed/progress, and preferences (default dir, ask-dir-each-time, concurrency, split, speed limits, proxy, RPC port, custom `aria2c` path) in `设置 → 下载助理`. Binary lookup (`downloader::find_aria2c`) probes a bundled sidecar next to the executable before `PATH`. MCP: `download_status`, `download_add_uri` |
 | Intelligence | MCP Server | Manage the local MCP Streamable HTTP server (`127.0.0.1:19317/mcp`): start/stop, copy the connection config, and view the 18 exposed tools (`src/apps/mcp/McpPanel.tsx`) |
+| Intelligence | 聊天网络 (Chat Network) | Placeholder (`chat-network`, tag `即将上线`) for a multi-node / agent chat collaboration network — catalog only, no core module yet |
 
 Under the hood:
 
@@ -53,7 +56,8 @@ Under the hood:
   (browser fallback still works), `tauri-plugin-notification` (capability
   `notification:default`) raises native OS notifications, the system tray keeps the app
   running after the window closes, and on macOS `RunEvent::Reopen` brings the main window
-  back from the Dock. Settings persist as JSON (`src-tauri/src/settings.rs`): silent
+  back from the Dock — restoring the Dock icon after every `Accessory` -> `Regular`
+  activation-policy transition (`restore_macos_dock_icon`). Settings persist as JSON (`src-tauri/src/settings.rs`): silent
   autostart (`tauri-plugin-autostart`, launched with `--silent`), macOS background
   hide-Dock (`ActivationPolicy::Accessory`), auto-start Omini Net, auto-start MCP, and the
   `downloader` preferences block. Native menu entry points: macOS App menu (`关于`,
