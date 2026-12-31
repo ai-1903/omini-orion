@@ -34,7 +34,22 @@ export interface TopNavBarProps {
   onSelectApp: (id: AppId) => void;
 }
 
+const isMacDesktop =
+  isTauri() && typeof navigator !== "undefined" && /Mac/i.test(navigator.userAgent || navigator.platform);
+export const headerHeight = isMacDesktop ? 76 : 48;
+
 const useStyles = makeStyles({
+  header: {
+    position: "sticky",
+    top: 0,
+    zIndex: 1000,
+    flexShrink: 0,
+    boxShadow: tokens.shadow4,
+  },
+  titleBar: {
+    height: "28px",
+    backgroundColor: tokens.colorBrandBackground,
+  },
   bar: {
     whiteSpace: "nowrap",
     "@media (max-width: 840px)": {
@@ -48,9 +63,6 @@ const useStyles = makeStyles({
     "@media (max-width: 455px)": {
       "& nav button": { padding: "0 3px" },
     },
-    position: "sticky",
-    top: 0,
-    zIndex: 1000,
     height: "48px",
     display: "flex",
     alignItems: "center",
@@ -58,7 +70,6 @@ const useStyles = makeStyles({
     padding: `0 ${tokens.spacingHorizontalM}`,
     backgroundColor: tokens.colorBrandBackground,
     color: tokens.colorNeutralForegroundOnBrand,
-    boxShadow: tokens.shadow4,
     userSelect: "none",
   },
   leftGroup: {
@@ -221,97 +232,92 @@ export default function TopNavBar({
   onSelectApp,
 }: TopNavBarProps) {
   const styles = useStyles();
-  const isMacDesktop =
-    isTauri() && typeof navigator !== "undefined" && /Mac/i.test(navigator.userAgent || navigator.platform);
-
   return (
-    <header
-      className={styles.bar}
-      role="banner"
-      data-tauri-drag-region
-      style={isMacDesktop ? { paddingLeft: "78px" } : undefined}
-    >
-      <div className={styles.leftGroup}>
-        <Tooltip content={`${BRAND.org.name} 菜单 — 全部服务`} relationship="label" positioning="below">
+    <header className={styles.header} role="banner">
+      {isMacDesktop && <div className={styles.titleBar} data-tauri-drag-region />}
+      <div className={styles.bar} data-tauri-drag-region style={isMacDesktop ? { paddingLeft: 0 } : undefined}>
+        <div className={styles.leftGroup}>
+          <Tooltip content={`${BRAND.org.name} 菜单 — 全部服务`} relationship="label" positioning="below">
+            <button
+              type="button"
+              aria-label={`${BRAND.org.name} 菜单 — 全部服务`}
+              aria-expanded={openMenu === "omini"}
+              className={mergeClasses(
+                styles.ominiButton,
+                openMenu === "omini" && styles.ominiButtonOpen,
+              )}
+              onClick={() => onToggleMenu("omini")}
+            >
+              <GridDots24Filled aria-hidden="true" />
+            </button>
+          </Tooltip>
+
           <button
             type="button"
-            aria-label={`${BRAND.org.name} 菜单 — 全部服务`}
-            aria-expanded={openMenu === "omini"}
-            className={mergeClasses(
-              styles.ominiButton,
-              openMenu === "omini" && styles.ominiButtonOpen,
-            )}
-            onClick={() => onToggleMenu("omini")}
-          >
-            <GridDots24Filled aria-hidden="true" />
-          </button>
-        </Tooltip>
-
-        <button
-          type="button"
-          className={styles.brandTitle}
-          onClick={onGoHome}
-          title={`返回 ${BRAND.product.name} 工作台`}
-        >
-          <img className={styles.wordmark} src={logo} alt={BRAND.org.name} width={64} height={24} />
-          <span>{BRAND.product.name.replace(`${BRAND.org.name} `, "")}</span>
-        </button>
-
-        <span className={styles.divider} aria-hidden="true" />
-
-        <nav className={styles.navItems} aria-label="应用分类">
-          {MENU_CATEGORIES.map((cat) => {
-            const isOpen = openMenu === cat.id;
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                aria-expanded={isOpen}
-                className={mergeClasses(styles.menuTrigger, isOpen && styles.menuTriggerOpen)}
-                onClick={() => onToggleMenu(cat.id)}
-              >
-                {cat.id === "intelligence" && <Sparkle16Regular />}
-                <span>{cat.label}</span>
-                <span className={mergeClasses(styles.chevron, isOpen && styles.chevronOpen)}>
-                  <ChevronDown12Regular />
-                </span>
-              </button>
-            );
-          })}
-        </nav>
-      </div>
-
-      <div className={styles.rightGroup}>
-        {transferSummary && (
-          <button
-            type="button"
-            className={styles.livePill}
-            onClick={() => onSelectApp("file-transfer")}
-            title={`局域网传输 · ${transferSummary}`}
-          >
-            <span className={styles.liveDot} />
-            <Text size={200} style={{ color: "inherit" }}>
-              传输服务已开启
-            </Text>
-          </button>
-        )}
-
-        {activeApp !== null && (
-          <Button
-            appearance="subtle"
-            size="small"
-            icon={<Home20Regular />}
-            className={styles.homeButton}
+            className={styles.brandTitle}
             onClick={onGoHome}
+            title={`返回 ${BRAND.product.name} 工作台`}
           >
-            工作台
-          </Button>
-        )}
+            <img className={styles.wordmark} src={logo} alt={BRAND.org.name} width={64} height={24} />
+            <span>{BRAND.product.name.replace(`${BRAND.org.name} `, "")}</span>
+          </button>
 
-        <Tooltip content="设置" relationship="label" positioning="below">
-          <Button appearance="subtle" aria-label="设置" icon={<Settings20Regular />}
-            className={styles.homeButton} onClick={onSettings} />
-        </Tooltip>
+          <span className={styles.divider} aria-hidden="true" />
+
+          <nav className={styles.navItems} aria-label="应用分类">
+            {MENU_CATEGORIES.map((cat) => {
+              const isOpen = openMenu === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  aria-expanded={isOpen}
+                  className={mergeClasses(styles.menuTrigger, isOpen && styles.menuTriggerOpen)}
+                  onClick={() => onToggleMenu(cat.id)}
+                >
+                  {cat.id === "intelligence" && <Sparkle16Regular />}
+                  <span>{cat.label}</span>
+                  <span className={mergeClasses(styles.chevron, isOpen && styles.chevronOpen)}>
+                    <ChevronDown12Regular />
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className={styles.rightGroup}>
+          {transferSummary && (
+            <button
+              type="button"
+              className={styles.livePill}
+              onClick={() => onSelectApp("file-transfer")}
+              title={`局域网传输 · ${transferSummary}`}
+            >
+              <span className={styles.liveDot} />
+              <Text size={200} style={{ color: "inherit" }}>
+                传输服务已开启
+              </Text>
+            </button>
+          )}
+
+          {activeApp !== null && (
+            <Button
+              appearance="subtle"
+              size="small"
+              icon={<Home20Regular />}
+              className={styles.homeButton}
+              onClick={onGoHome}
+            >
+              工作台
+            </Button>
+          )}
+
+          <Tooltip content="设置" relationship="label" positioning="below">
+            <Button appearance="subtle" aria-label="设置" icon={<Settings20Regular />}
+              className={styles.homeButton} onClick={onSettings} />
+          </Tooltip>
+        </div>
       </div>
     </header>
   );

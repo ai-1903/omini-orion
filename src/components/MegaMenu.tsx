@@ -23,6 +23,7 @@ import { APPS, MENU_CATEGORIES } from "../apps/catalog";
 import type { AppDef, AppId, TopMenuId } from "../apps/types";
 import AppIcon from "../apps/AppIcon";
 import { BackdropPresence, MegaMenuPresence, StaggerItem } from "./Motion";
+import { headerHeight } from "./TopNavBar";
 
 export interface MegaMenuProps {
   openMenu: TopMenuId | null;
@@ -36,7 +37,7 @@ export interface MegaMenuProps {
 const useStyles = makeStyles({
   backdrop: {
     position: "fixed",
-    top: "48px",
+    top: `${headerHeight}px`,
     left: 0,
     right: 0,
     bottom: 0,
@@ -46,7 +47,7 @@ const useStyles = makeStyles({
   },
   panelWrap: {
     position: "fixed",
-    top: "48px",
+    top: `${headerHeight}px`,
     left: 0,
     right: 0,
     zIndex: 950,
@@ -54,7 +55,7 @@ const useStyles = makeStyles({
     backgroundColor: tokens.colorNeutralBackground1,
     borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
     boxShadow: tokens.shadow28,
-    maxHeight: "calc(100vh - 64px)",
+    maxHeight: `calc(100vh - ${headerHeight + 16}px)`,
     overflowY: "auto",
   },
   inner: {

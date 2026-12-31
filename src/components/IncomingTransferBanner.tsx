@@ -6,14 +6,15 @@ import { ArrowDownload24Regular, Document16Regular } from "@fluentui/react-icons
 import { formatSize, type OminiNet, type PendingTransfer } from "../lib/ominiNet";
 import { errorText } from "../lib/ipc";
 import { RevealPresence, StaggerItem } from "./Motion";
+import { headerHeight } from "./TopNavBar";
 
 const useStyles = makeStyles({
   anchor: {
-    position: "fixed", top: "60px", right: "16px", zIndex: 1100,
+    position: "fixed", top: `${headerHeight + 12}px`, right: "16px", zIndex: 1100,
     maxWidth: "400px", width: "calc(100vw - 32px)",
   },
   card: {
-    padding: "16px", gap: "12px", maxHeight: "calc(100vh - 76px)", overflowY: "auto",
+    padding: "16px", gap: "12px", maxHeight: `calc(100vh - ${headerHeight + 28}px)`, overflowY: "auto",
     borderTop: `3px solid ${tokens.colorBrandBackground}`, boxShadow: tokens.shadow28,
     overflowWrap: "anywhere",
   },
