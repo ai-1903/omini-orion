@@ -129,3 +129,59 @@ Destructive deletes requested through MCP (`chatnet_request_delete`) park a
 `src/components/DeleteAuthBanner.tsx` (mounted once in `src/App.tsx`) shows a
 danger-highlighted alert with 拒绝 / 批准 controls; approval goes through
 `chatnet_respond_delete` and the delete is recorded as `delete-authorized`.
+
+## Omini Chat Client Interoperability Contract
+
+The exact cross-language guarantees a future **Omini Chat** client (Flutter, Swift,
+Kotlin, Electron, Rust) must honor to connect to this hub seamlessly. The reference
+implementation is `crates/orion-core/src/chatnet.rs`.
+
+### SQLCipher v4 parameters
+
+The database at `<storage>/chatnet.db` is opened with these pragmas, in this order,
+before any query:
+
+```sql
+PRAGMA key = "x'<64-char-hex-workspace-key>'";   -- 32-byte key, lowercase hex
+PRAGMA cipher_compatibility = 4;                 -- SQLCipher v4 format
+PRAGMA journal_mode = WAL;
+```
+
+The workspace key lives in `.workspace.key` (Unix mode `0600`) next to the database,
+is exchanged over the encrypted pairing channel, and is returned by the pairing
+response as `workspaceKey` / `dbKey`. Clients must use SQLCipher v4 (or a build
+pinned to `cipher_compatibility = 4`); page size and KDF defaults follow the v4
+profile.
+
+### Core tables vs client-owned extension space
+
+The hub owns these core tables; clients must never mutate their schema:
+
+| Table | Owner | Contents |
+| --- | --- | --- |
+| `meta` | hub | schema/key-value metadata |
+| `devices` | hub | paired device records (`device_id`, name, IP, MAC, …) |
+| `agents` | hub | agent registry; UUIDs are minted by the hub only |
+| `versions` | hub | append-only sync version history with operation markers |
+| `hubs` | hub | multi-hub replication registry |
+
+Client-owned data goes into **versioned JSON payloads carried by `versions` rows**
+(append-only, one row per mutation) or into **client extension tables prefixed
+`chat_*`** that the client creates itself. Clients must not alter the five core
+tables, mutate historical `versions` rows in place, or mint agent UUIDs.
+
+### Versioned REST/TCP endpoints
+
+All HTTP endpoints are versioned under `/api/chatnet/v1/` on the hub console port
+(`127.0.0.1:19420`):
+
+- **Read:** `GET` `status`, `agents`, `devices`, `versions`, `hubs`,
+  `pending-deletes`.
+- **Write:** `POST`/`PUT` `agents`, `POST` `versions` (append a new version),
+  `POST` `versions/resolve`, `DELETE` `devices/{device_id}`,
+  `POST` `invites` / `pair`, `POST` `lock` / `unlock`, `POST` `hubs/*`,
+  `POST` `pending-deletes/respond`.
+- **Concurrency:** clients acquire a per-agent write lock over **TCP** (`lock` /
+  `unlock`, lease with heartbeat TTL) before mutating an agent.
+- New breaking changes bump the path segment (`/api/chatnet/v2/...`); additive
+  response fields are non-breaking and clients must ignore unknown fields.

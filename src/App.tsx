@@ -18,7 +18,7 @@ import DeleteAuthBanner from "./components/DeleteAuthBanner";
 import IncomingTransferBanner from "./components/IncomingTransferBanner";
 import { listen } from "@tauri-apps/api/event";
 import WelcomeScreen from "./components/WelcomeScreen";
-import { useSettings, type SettingsSection } from "./lib/settings";
+import { settingsSection, useSettings, type SettingsSection } from "./lib/settings";
 import TopNavBar from "./components/TopNavBar";
 import MegaMenu from "./components/MegaMenu";
 import { PageEnter } from "./components/Motion";
@@ -173,7 +173,7 @@ export default function App() {
   useEffect(() => {
     if (!isTauri()) return;
     const subscription = listen<string>("navigate-settings", (event) => {
-      openSettings(event.payload === "about" || event.payload === "downloader" ? event.payload : "general");
+      openSettings(settingsSection(event.payload));
       setWelcomeOverride(false);
     });
     return () => { void subscription.then((unlisten) => unlisten()); };

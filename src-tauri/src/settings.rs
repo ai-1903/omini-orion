@@ -20,6 +20,8 @@ pub struct AppSettings {
     #[serde(default)]
     pub auto_start_mcp: bool,
     #[serde(default)]
+    pub auto_start_chatnet: bool,
+    #[serde(default)]
     pub last_seen_version: String,
     #[serde(default)]
     pub downloader: orion_core::downloader::DownloadSettings,

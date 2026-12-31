@@ -12,7 +12,8 @@ with animated Fluent 2 **Mega Menus** (`Omini`, `File`, `Edit`, `Tools`, `Networ
 `Intelligence`), unified drag-and-drop `DropZone` inputs for sources plus
 `PathPickerField` browse fields for output/destination paths, a left-right split
 **Settings & About** page (`src/components/SettingsPage.tsx`) with General,
-**下载助理 (Downloader)**, and About sections, and nine app panels — all implemented:
+**启动项 (Startup)**, **下载助理 (Downloader)**, and About sections, and nine app
+panels — all implemented:
 
 | Category | App | What works today |
 | --- | --- | --- |
@@ -47,11 +48,12 @@ Under the hood:
   Omini SVG wordmark for the offline share page; the `mcp` module serves the MCP
   Streamable HTTP endpoint on `127.0.0.1:19317/mcp` with 23 tools covering all ORION
   capabilities.
-- **Tauri shell** — `src-tauri`, **53** `#[tauri::command]` adapters (including
+- **Tauri shell** — `src-tauri`, **54** `#[tauri::command]` adapters (including
   `file_checksum`, `unzip_scan_dir`, `qrcode_generate`, the `mcp_*` trio, the eleven
   `download_*` commands, the fifteen `chatnet_*` commands (ending with
-  `chatnet_open_diff_window`), `settings_get` / `settings_update`, and the seven `omininet_*`
-  commands, ending with `omininet_respond_incoming`) calling into `orion-core`; blocking core work is dispatched
+  `chatnet_open_diff_window`), `settings_get` / `settings_update`, the seven `omininet_*`
+  commands (ending with `omininet_respond_incoming`), and `open_external_url` for
+  safe external-link opening) calling into `orion-core`; blocking core work is dispatched
   with `tauri::async_runtime::spawn_blocking`. Progress reaches the UI as events
   (`pack-progress`, `omininet-progress`). `tauri-plugin-dialog` is wired in so
   `DropZone` and `PathPickerField` click actions open native OS file/folder pickers
@@ -61,7 +63,8 @@ Under the hood:
   back from the Dock — restoring the Dock icon after every `Accessory` -> `Regular`
   activation-policy transition (`restore_macos_dock_icon`). Settings persist as JSON (`src-tauri/src/settings.rs`): silent
   autostart (`tauri-plugin-autostart`, launched with `--silent`), macOS background
-  hide-Dock (`ActivationPolicy::Accessory`), auto-start Omini Net, auto-start MCP, and the
+  hide-Dock (`ActivationPolicy::Accessory`), the 启动项 (Startup) tab switches
+  (`autoStartOmininet`, `autoStartMcp`, `autoStartChatnet`), and the
   `downloader` preferences block. Native menu entry points: macOS App menu (`关于`,
   `设置…` `⌘,`), Linux File menu (KDE Global Menu compatible), and the tray menu
   (`Omini ORION`, `设置`, `关于`, `退出`).

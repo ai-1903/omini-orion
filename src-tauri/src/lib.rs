@@ -286,6 +286,33 @@ fn app_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
 }
 
+/// Opens an `http://` or `https://` URL in the OS default browser.
+#[tauri::command]
+fn open_external_url(url: String) -> Result<()> {
+    if !url.starts_with("http://") && !url.starts_with("https://") {
+        return Err(OrionError::InvalidInput(format!(
+            "unsupported URL scheme (only http/https allowed): {url}"
+        )));
+    }
+
+    #[cfg(target_os = "macos")]
+    let spawned = std::process::Command::new("open").arg(&url).spawn();
+    #[cfg(target_os = "windows")]
+    let spawned = std::process::Command::new("cmd")
+        .args(["/C", "start", "", &url])
+        .spawn();
+    #[cfg(target_os = "linux")]
+    let spawned = std::process::Command::new("xdg-open").arg(&url).spawn();
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+    let spawned: std::io::Result<std::process::Child> = Err(std::io::Error::new(
+        std::io::ErrorKind::Unsupported,
+        "opening external URLs is not supported on this platform",
+    ));
+
+    spawned.map_err(|err| OrionError::Other(format!("cannot open external URL: {err}")))?;
+    Ok(())
+}
+
 #[tauri::command]
 fn transfer_start(directory: String, port: Option<u16>) -> Result<TransferInfo> {
     transfer::start(&PathBuf::from(directory), port)
@@ -776,6 +803,11 @@ pub fn run() {
                     let _ = mcp::start(None).await;
                 });
             }
+            if stored_settings.auto_start_chatnet {
+                tauri::async_runtime::spawn(async move {
+                    let _ = chatnet::start(None).await;
+                });
+            }
 
             setup_progress_handler(handle.clone());
             setup_incoming_handler(handle.clone());
@@ -811,6 +843,7 @@ pub fn run() {
             settings_get,
             settings_update,
             app_version,
+            open_external_url,
             transfer_start,
             transfer_status,
             transfer_stop,

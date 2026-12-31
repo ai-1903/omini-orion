@@ -14,7 +14,7 @@ import { CreateAgent, Pair, avatarColor } from "./Setup";
 import { Copy, Header, Modal, Row, useStyles } from "./shared";
 
 import * as net from "../../lib/chatNet";
-import { isTauri } from "../../lib/ipc";
+import { call, isTauri } from "../../lib/ipc";
 
 const narrowScreen = "(max-width: 760px)";
 const narrow = `@media ${narrowScreen}` as const;
@@ -107,7 +107,10 @@ export default function ChatNetworkPanel({ onBack, ref }: { onBack?: () => void;
           {status.dbEncrypted && <Badge color="success" appearance="tint">SQLCipher 加密存储</Badge>}
           {!isTauri() && <Caption1 className={s.muted}>交互预览 · 刷新后重置</Caption1>}
           {running && consoleUrl && <div className={s.row}>
-            <Button icon={<Globe20Regular/>} onClick={() => window.open(consoleUrl,"_blank","noopener")}>打开网页控制台</Button>
+            <Button icon={<Globe20Regular/>} onClick={() => {
+              if (isTauri()) void run(() => call("open_external_url", { url: consoleUrl }));
+              else window.open(consoleUrl, "_blank", "noopener,noreferrer");
+            }}>打开网页控制台</Button>
             <span data-selectable="true" className={s.mono}>{consoleUrl}</span>
             <Copy label="复制控制台网址" value={consoleUrl}/>
           </div>}

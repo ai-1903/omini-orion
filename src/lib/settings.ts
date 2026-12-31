@@ -3,13 +3,18 @@ import { version as previewVersion } from "../../package.json";
 import { call, isTauri } from "./ipc";
 import type { DownloadSettings } from "./downloader";
 
-export type SettingsSection = "general" | "downloader" | "about";
+export type SettingsSection = "general" | "startup" | "downloader" | "about";
+
+export function settingsSection(value: unknown): SettingsSection {
+  return value === "startup" || value === "downloader" || value === "about" ? value : "general";
+}
 
 export interface AppSettings {
   downloader: DownloadSettings;
   autoStartSilent: boolean;
   hideDockInBackground: boolean;
   autoStartOmininet: boolean;
+  autoStartChatnet: boolean;
   autoStartMcp: boolean;
   lastSeenVersion: string;
 }
@@ -25,6 +30,7 @@ const defaults: AppSettings = {
   autoStartSilent: false,
   hideDockInBackground: false,
   autoStartOmininet: false,
+  autoStartChatnet: false,
   autoStartMcp: false,
   lastSeenVersion: "",
 };

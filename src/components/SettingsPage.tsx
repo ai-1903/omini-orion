@@ -3,19 +3,24 @@ import {
   Badge, Button, Caption1, Card, Input, Link, Subtitle1, Switch, Tab, TabList,
   Text, Title3, makeStyles, tokens,
 } from "@fluentui/react-components";
-import { ArrowDownload20Regular, Info20Regular, Search20Regular, Settings20Regular } from "@fluentui/react-icons";
+import { ArrowDownload20Regular, Info20Regular, Rocket20Regular, Search20Regular, Settings20Regular } from "@fluentui/react-icons";
 import icon from "../assets/app-icon.png";
 import { packages } from "../assets/licenses.json";
 import { BRAND } from "../lib/brand";
 import DownloadPreferences from "./DownloadPreferences";
-import type { AppSettings, SettingsSection } from "../lib/settings";
+import { call, isTauri } from "../lib/ipc";
+import { settingsSection, type AppSettings, type SettingsSection } from "../lib/settings";
 import { PageEnter } from "./Motion";
 
-const options = [
+const generalOptions = [
   ["autoStartSilent", "开机自启（静默启动）", "系统登录时自动在后台启动，不弹出主窗口"],
   ["hideDockInBackground", "后台隐藏 Dock，驻留菜单栏（macOS）", "关闭窗口退入后台时隐藏程序坞图标，仅保留顶部菜单栏图标"],
-  ["autoStartOmininet", "启动时自动开启局域网服务", `打开应用后自动启动 ${BRAND.ominiNet.name} 局域网互传服务`],
+] as const;
+
+const startupOptions = [
+  ["autoStartOmininet", "启动时自动开启局域网服务（Omini Net）", `打开应用后自动启动 ${BRAND.ominiNet.name} 局域网互传服务`],
   ["autoStartMcp", "启动时自动开启 MCP 服务器", "打开应用后自动启动本地 MCP 服务，供 AI 客户端随时连接"],
+  ["autoStartChatnet", "启动时自动开启聊天网络（Omini Chat Net）", "打开应用后自动启动聊天网络中枢"],
 ] as const;
 
 const useStyles = makeStyles({
@@ -40,6 +45,7 @@ const useStyles = makeStyles({
 
 function About({ version }: { version: string }) {
   const styles = useStyles();
+  const [linkError, setLinkError] = useState(false);
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const results = packages.filter(p =>
@@ -53,7 +59,14 @@ function About({ version }: { version: string }) {
         <img src={icon} width={84} height={84} alt="" style={{ borderRadius: "22%", boxShadow: tokens.shadow8 }} />
         <Title3>{BRAND.product.name}</Title3>
         <Badge appearance="tint">v{version}</Badge>
-        <Link href={BRAND.product.repoUrl} target="_blank" rel="noopener noreferrer">项目仓库</Link>
+        <Link href={BRAND.product.repoUrl} target="_blank" rel="noopener noreferrer"
+          onClick={event => {
+            if (!isTauri()) return;
+            event.preventDefault();
+            setLinkError(false);
+            void call("open_external_url", { url: BRAND.product.repoUrl }).catch(() => setLinkError(true));
+          }}>项目仓库</Link>
+        {linkError && <Text role="alert">无法打开项目仓库，请重试。</Text>}
       </div>
       <Subtitle1>开源软件说明</Subtitle1>
       <div className={styles.row}>
@@ -96,8 +109,9 @@ export default function SettingsPage({ section, onSectionChange, version, settin
   return (
     <div className={styles.layout}>
       <TabList vertical className={styles.nav} selectedValue={section}
-        onTabSelect={(_, d) => onSectionChange(d.value === "about" || d.value === "downloader" ? d.value : "general")}>
+        onTabSelect={(_, d) => onSectionChange(settingsSection(d.value))}>
         <Tab value="general" icon={<Settings20Regular />}>通用</Tab>
+        <Tab value="startup" icon={<Rocket20Regular />}>启动项</Tab>
         <Tab value="downloader" icon={<ArrowDownload20Regular />}>下载助理</Tab>
         <Tab value="about" icon={<Info20Regular />}>关于</Tab>
       </TabList>
@@ -107,8 +121,8 @@ export default function SettingsPage({ section, onSectionChange, version, settin
             <DownloadPreferences settings={settings.downloader} saving={saving} error={error} save={save} />
           ) : section === "about" ? <About version={version} /> : (
             <Card className={styles.card}>
-              <Subtitle1>通用</Subtitle1>
-              {options.map(([key, title, description]) => (
+              <Subtitle1>{section === "startup" ? "启动项" : "通用"}</Subtitle1>
+              {(section === "startup" ? startupOptions : generalOptions).map(([key, title, description]) => (
                 <div key={key} className={styles.item}>
                   <div className={styles.row}>
                     <div style={{ display: "grid", flex: "1 1 160px", gap: 4 }}>
@@ -121,7 +135,7 @@ export default function SettingsPage({ section, onSectionChange, version, settin
                 </div>
               ))}
               {error && <Text role="alert" style={{ color: tokens.colorStatusDangerForeground1 }}>{error}</Text>}
-              <Button style={{ alignSelf: "start" }} disabled={saving} onClick={onReplay}>重新查看「开始」欢迎页</Button>
+              {section === "general" && <Button style={{ alignSelf: "start" }} disabled={saving} onClick={onReplay}>重新查看「开始」欢迎页</Button>}
             </Card>
           )}
         </div>

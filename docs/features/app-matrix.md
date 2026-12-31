@@ -8,7 +8,7 @@ Pack tar options, Batch Unzip filename workbench, QR Studio styling, the Motrix-
 Download Assistant over an external `aria2c` sidecar, the local MCP Streamable HTTP
 server, and the Omini Chat Net hub (SQLCipher core, built-in web console on
 `127.0.0.1:19420`, diff child window, `DeleteAuthBanner`). All twelve core modules are
-implemented in `orion-core` (57 unit tests, 53 Tauri commands, 9 implemented apps,
+implemented in `orion-core` (57 unit tests, 54 Tauri commands, 9 implemented apps,
 23 MCP tools). See [../mvp.md](../mvp.md).
 
 ## Workspace Layout
@@ -48,9 +48,15 @@ implemented in `orion-core` (57 unit tests, 53 Tauri commands, 9 implemented app
    and falls back to manual entry in browser preview; `DropZone` remains the choice for
    drag-and-drop inputs.
 7. **Settings & About (`src/components/SettingsPage.tsx`):**
-   Left-right split page opened from the native menus/tray (`设置` / `设置…` `⌘,`).
-   General side: silent autostart (`tauri-plugin-autostart`), macOS background hide-Dock
-   (`ActivationPolicy::Accessory`), auto-start Omini Net, auto-start MCP. **下载助理
+   Left-right split page opened from the native menus/tray (`设置` / `设置…` `⌘,`) with
+   four vertical tabs: 通用 (General), **启动项 (Startup)**, 下载助理 (Downloader), and
+   关于 (About). General side: silent autostart (`tauri-plugin-autostart`), macOS
+   background hide-Dock (`ActivationPolicy::Accessory`). The **启动项 (Startup)** tab
+   holds the three per-service auto-start switches — `autoStartOmininet` (auto-start
+   Omini Net), `autoStartMcp` (auto-start the MCP server), and `autoStartChatnet`
+   (auto-start the Omini Chat Net hub). External links (repo URL, chat-net console URL)
+   open through the `open_external_url` Tauri command instead of a raw shell open.
+   **下载助理
    (Downloader)** side (`src/components/DownloadPreferences.tsx`): default download
    directory, ask-directory-each-time, max concurrent downloads, per-task split,
    download/upload speed limits, proxy, user agent, RPC port, and a custom `aria2c`
