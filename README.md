@@ -55,6 +55,30 @@ for the UI and as an **MCP tool** for AI clients — one engine serves both.
 └── docs/                    # All project documentation
 ```
 
+## Installation & Platform Notes
+
+Pre-release builds are **unsigned** (no Apple Developer ID notarization, no code
+signing certificate). Platform notes:
+
+**macOS (`.dmg`)** — Drag `Omini Orion.app` into `Applications`. Because pre-release
+builds are not notarized with an Apple Developer ID, macOS Gatekeeper may show a
+warning ("damaged" or "unidentified developer"). Clear the quarantine attribute once
+in Terminal:
+
+```bash
+xattr -cr "/Applications/Omini Orion.app"
+```
+
+**Windows (`.msi` / `_setup.exe`)** — If Windows Defender SmartScreen shows
+"Windows protected your PC", click **More info** → **Run anyway**.
+
+**Linux (`.deb`)** — Install directly with no third-party signing certificate
+required:
+
+```bash
+sudo apt install ./Omini_Orion_*_linux_amd64.deb
+```
+
 ## Quick Start
 
 **Prerequisites:** [Node.js](https://nodejs.org) + [pnpm](https://pnpm.io),
