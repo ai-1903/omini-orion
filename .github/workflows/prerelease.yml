@@ -1,0 +1,219 @@
+name: Pre-Release
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    runs-on: ubuntu-22.04
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - name: Compute release tag
+        id: tag
+        run: |
+          TAG="Omini_Orion_$(TZ=Asia/Shanghai date +%y%m%d)_$(printf '%s' "$GITHUB_SHA" | cut -c1-7 | tr '[:lower:]' '[:upper:]')"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Release tag: $TAG"
+
+  build-windows:
+    needs: prepare
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Download aria2c sidecar
+        shell: pwsh
+        run: |
+          $url = "https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0-win-64bit-build1.zip"
+          Invoke-WebRequest -Uri $url -OutFile aria2.zip
+          Expand-Archive -Path aria2.zip -DestinationPath aria2-extract -Force
+          New-Item -ItemType Directory -Force -Path src-tauri/binaries | Out-Null
+          Copy-Item "aria2-extract/aria2-1.37.0-win-64bit-build1/aria2c.exe" "src-tauri/binaries/aria2c-x86_64-pc-windows-msvc.exe"
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Windows bundles (MSI + NSIS)
+        run: pnpm tauri build --bundles msi,nsis
+
+      - name: Collect release assets
+        shell: pwsh
+        run: |
+          $tag = "${{ needs.prepare.outputs.tag }}"
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          $msi = Get-ChildItem "src-tauri/target/release/bundle/msi/*.msi" | Select-Object -First 1
+          Copy-Item $msi.FullName "release-assets/${tag}_windows_x64.msi"
+          $setup = Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
+          Copy-Item $setup.FullName "release-assets/${tag}_windows_x64_setup.exe"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: release-assets/*
+          if-no-files-found: error
+
+  build-linux:
+    needs: prepare
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Tauri Linux system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libssl-dev \
+            pkg-config \
+            aria2
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Install aria2c sidecar
+        run: |
+          mkdir -p src-tauri/binaries
+          cp /usr/bin/aria2c src-tauri/binaries/aria2c-x86_64-unknown-linux-gnu
+          chmod +x src-tauri/binaries/aria2c-x86_64-unknown-linux-gnu
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Linux bundle (deb)
+        run: pnpm tauri build --bundles deb
+
+      - name: Collect release assets
+        run: |
+          mkdir -p release-assets
+          cp src-tauri/target/release/bundle/deb/*.deb \
+            "release-assets/${{ needs.prepare.outputs.tag }}_linux_amd64.deb"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: release-assets/*
+          if-no-files-found: error
+
+  build-macos:
+    needs: prepare
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Install aria2c sidecar
+        run: |
+          brew install aria2
+          mkdir -p src-tauri/binaries
+          cp "$(brew --prefix)/bin/aria2c" src-tauri/binaries/aria2c-aarch64-apple-darwin
+          chmod +x src-tauri/binaries/aria2c-aarch64-apple-darwin
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build macOS app bundle
+        run: pnpm tauri build --bundles app
+
+      - name: Build Retina background TIFF
+        run: |
+          tiffutil -cathidpicheck \
+            src-tauri/assets/dmg-bg.png \
+            src-tauri/assets/dmg-bg@2x.png \
+            -out /tmp/dmg-bg.tiff
+
+      - name: Build DMG
+        run: |
+          pip3 install dmgbuild
+          mkdir -p release-assets
+          cat > /tmp/dmg-settings.py <<'EOF'
+          import os
+
+          app = os.path.join(os.environ["GITHUB_WORKSPACE"], "src-tauri/target/release/bundle/macos/Omini Orion.app")
+          files = [app]
+          symlinks = {"Applications": "/Applications"}
+          volume_name = "Omini ORION"
+          format = "UDZO"
+          background = "/tmp/dmg-bg.tiff"
+          window_rect = ((400, 120), (800, 500))
+          default_view = "icon-view"
+          icon_size = 128
+          icon_locations = {
+              "Omini Orion.app": (240, 250),
+              "Applications": (560, 250),
+          }
+          show_status_bar = False
+          show_toolbar = False
+          EOF
+          dmgbuild -s /tmp/dmg-settings.py "Omini ORION" \
+            "release-assets/${{ needs.prepare.outputs.tag }}_macos_arm64.dmg"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: release-assets/*
+          if-no-files-found: error
+
+  release:
+    needs: [prepare, build-windows, build-linux, build-macos]
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Publish GitHub pre-release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          name: ${{ needs.prepare.outputs.tag }}
+          prerelease: true
+          files: release-assets/*
