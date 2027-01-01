@@ -9,7 +9,7 @@ on:
       - 'docs/**'
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   prepare:
@@ -29,15 +29,15 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
         with:
           version: 9
 
@@ -48,26 +48,30 @@ jobs:
           Invoke-WebRequest -Uri $url -OutFile aria2.zip
           Expand-Archive -Path aria2.zip -DestinationPath aria2-extract -Force
           New-Item -ItemType Directory -Force -Path src-tauri/binaries | Out-Null
-          Copy-Item "aria2-extract/aria2-1.37.0-win-64bit-build1/aria2c.exe" "src-tauri/binaries/aria2c-x86_64-pc-windows-msvc.exe"
+          $aria = @(Get-ChildItem -Path aria2-extract -Recurse -File -Filter aria2c.exe)
+          if ($aria.Count -ne 1) { throw "Expected exactly one aria2c.exe in archive" }
+          Copy-Item -LiteralPath $aria[0].FullName -Destination "src-tauri/binaries/aria2c-x86_64-pc-windows-msvc.exe"
 
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
       - name: Build Windows bundles (MSI + NSIS)
-        run: pnpm tauri build --bundles msi,nsis
+        run: pnpm tauri build --bundles "msi,nsis"
 
       - name: Collect release assets
         shell: pwsh
         run: |
           $tag = "${{ needs.prepare.outputs.tag }}"
           New-Item -ItemType Directory -Force -Path release-assets | Out-Null
-          $msi = Get-ChildItem "src-tauri/target/release/bundle/msi/*.msi" | Select-Object -First 1
-          Copy-Item $msi.FullName "release-assets/${tag}_windows_x64.msi"
-          $setup = Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
-          Copy-Item $setup.FullName "release-assets/${tag}_windows_x64_setup.exe"
+          $msi = @(Get-ChildItem -File -Path "target/release/bundle/msi/*.msi")
+          if ($msi.Count -ne 1) { throw "Expected exactly one msi/*.msi" }
+          Copy-Item -LiteralPath $msi[0].FullName -Destination "release-assets/${tag}_windows_x64.msi"
+          $setup = @(Get-ChildItem -File -Path "target/release/bundle/nsis/*-setup.exe")
+          if ($setup.Count -ne 1) { throw "Expected exactly one nsis/*-setup.exe" }
+          Copy-Item -LiteralPath $setup[0].FullName -Destination "release-assets/${tag}_windows_x64_setup.exe"
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows
           path: release-assets/*
@@ -78,7 +82,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Tauri Linux system dependencies
         run: |
@@ -93,12 +97,12 @@ jobs:
             aria2
 
       - name: Setup Node 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
         with:
           version: 9
 
@@ -117,11 +121,11 @@ jobs:
       - name: Collect release assets
         run: |
           mkdir -p release-assets
-          cp src-tauri/target/release/bundle/deb/*.deb \
+          cp target/release/bundle/deb/*.deb \
             "release-assets/${{ needs.prepare.outputs.tag }}_linux_amd64.deb"
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: linux
           path: release-assets/*
@@ -129,18 +133,18 @@ jobs:
 
   build-macos:
     needs: prepare
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
         with:
           version: 9
 
@@ -166,12 +170,14 @@ jobs:
 
       - name: Build DMG
         run: |
-          pip3 install dmgbuild
+          test -d "target/release/bundle/macos/Omini Orion.app"
+          python3 -m venv "$RUNNER_TEMP/dmgbuild"
+          "$RUNNER_TEMP/dmgbuild/bin/python" -m pip install dmgbuild
           mkdir -p release-assets
           cat > /tmp/dmg-settings.py <<'EOF'
           import os
 
-          app = os.path.join(os.environ["GITHUB_WORKSPACE"], "src-tauri/target/release/bundle/macos/Omini Orion.app")
+          app = os.path.join(os.environ["GITHUB_WORKSPACE"], "target/release/bundle/macos/Omini Orion.app")
           files = [app]
           symlinks = {"Applications": "/Applications"}
           volume_name = "Omini ORION"
@@ -187,33 +193,42 @@ jobs:
           show_status_bar = False
           show_toolbar = False
           EOF
-          dmgbuild -s /tmp/dmg-settings.py "Omini ORION" \
+          "$RUNNER_TEMP/dmgbuild/bin/dmgbuild" -s /tmp/dmg-settings.py "Omini ORION" \
             "release-assets/${{ needs.prepare.outputs.tag }}_macos_arm64.dmg"
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: macos
           path: release-assets/*
           if-no-files-found: error
 
   release:
+    permissions:
+      contents: write
+    if: >-
+      !cancelled() && needs.prepare.result == 'success' &&
+      (needs.build-windows.result == 'success' ||
+       needs.build-linux.result == 'success' ||
+       needs.build-macos.result == 'success')
     needs: [prepare, build-windows, build-linux, build-macos]
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Download all artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: release-assets
           merge-multiple: true
 
       - name: Publish GitHub pre-release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.prepare.outputs.tag }}
           name: ${{ needs.prepare.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           prerelease: true
+          fail_on_unmatched_files: true
           files: release-assets/*

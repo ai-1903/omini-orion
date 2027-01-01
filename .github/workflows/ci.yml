@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Tauri Linux system dependencies
         run: |
@@ -29,12 +29,12 @@ jobs:
             libxdo-dev
 
       - name: Setup Node 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
         with:
           version: 9
 
@@ -46,6 +46,12 @@ jobs:
 
       - name: Build frontend
         run: pnpm build
+
+      - name: Create check-only aria2c stub
+        run: |
+          mkdir -p src-tauri/binaries
+          touch src-tauri/binaries/aria2c-x86_64-unknown-linux-gnu
+          chmod +x src-tauri/binaries/aria2c-x86_64-unknown-linux-gnu
 
       - name: Run core tests and type-check the Tauri shell
         run: |
