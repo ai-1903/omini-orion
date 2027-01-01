@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T13:04:04.407Z",
+  "generatedAt": "2027-01-01T01:42:35.777Z",
   "packages": [
     {
       "name": "axum",
@@ -344,6 +344,14 @@
       "license": "MIT",
       "description": "Native-ESM powered web dev build tool",
       "url": "https://github.com/vitejs/vite"
+    },
+    {
+      "name": "aria2",
+      "version": "1.37.0",
+      "ecosystem": "sidecar",
+      "license": "GPL-2.0-or-later",
+      "description": "External sidecar download engine invoked over localhost JSON-RPC 2.0 (separate process, not statically linked).",
+      "url": "https://github.com/aria2/aria2"
     }
   ]
 }

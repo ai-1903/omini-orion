@@ -3,7 +3,7 @@ name = "omini-orion"
 version = "0.1.0"
 edition = "2024"
 description = "Omini Omni-domain Runtime & Intelligent Orchestration Nexus"
-license = "MIT"
+license = "Apache-2.0"
 
 [lib]
 name = "omini_orion_lib"

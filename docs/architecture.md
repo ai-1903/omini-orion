@@ -5,7 +5,7 @@ scaffolded and working (see [mvp.md](mvp.md)); the MCP server is implemented as
 Streamable HTTP on `127.0.0.1:19317/mcp`; the Download Assistant drives an external
 `aria2c` sidecar over localhost JSON-RPC 2.0; Omini Chat Net is implemented as the
 SQLCipher-backed `chatnet` core module with a built-in web console on
-`127.0.0.1:19420`.
+`127.0.0.1:9501`.
 
 ## Scope
 
@@ -94,10 +94,10 @@ SQLCipher-backed `chatnet` core module with a built-in web console on
   capabilities to AI clients as MCP tools over Streamable HTTP on `127.0.0.1:19317/mcp`;
   it calls the same engine API the UI does. The `downloader` module is the exception to
   pure in-process work: it spawns the external `aria2c` binary and controls it over
-  localhost JSON-RPC 2.0 — aria2 is never linked, keeping the crate MIT-licensed. The
+  localhost JSON-RPC 2.0 — aria2 is never linked, keeping the crate Apache-2.0. The
   `chatnet` module keeps its SQLCipher-encrypted database under the OS Documents folder
   and serves the hub REST API plus the built-in web console from an in-process HTTP
-  server on `127.0.0.1:19420`.
+  server on `127.0.0.1:9501`.
 - **`src-tauri`** is a thin adapter: exposes `#[tauri::command]` handlers that call into
   `orion-core`, forwards progress via Tauri events, and holds permissions/capabilities.
   It also owns desktop integration: the system tray keeps the app alive after the window

@@ -47,7 +47,7 @@ served by `transfer` is a Fluent 2-style page with a 9-dot + Omini SVG brand loc
 The **Download Assistant** (`crates/orion-core/src/downloader.rs`,
 `src/apps/download-assistant/DownloadAssistantPanel.tsx`) is a Motrix-style download
 manager: it spawns the external `aria2c` binary as a sidecar subprocess and controls it
-over localhost JSON-RPC 2.0 (aria2 is never linked in, so `orion-core` stays MIT).
+over localhost JSON-RPC 2.0 (aria2 is never linked in, so `orion-core` stays Apache-2.0).
 Tasks cover HTTP/HTTPS URLs, Magnet links, and `.torrent` files, with pause/resume/remove
 and global limits. Preferences live in the **`设置 → 下载助理`** settings tab
 (`src/components/DownloadPreferences.tsx`): default download directory, ask-directory-
@@ -62,7 +62,7 @@ append-only sync version history under `~/Documents/Omini Chat/`, invite-code / 
 pairing, per-agent TCP write locks with heartbeat TTL, LAN multi-hub replication with a
 designated Primary Hub, and MCP governance (`chatnet_request_delete` +
 `chatnet_respond_delete` with the global danger-highlighted `DeleteAuthBanner`). The hub
-serves a built-in Fluent 2 desktop **web console** on `127.0.0.1:19420`, conflicts open
+serves a built-in Fluent 2 desktop **web console** on `127.0.0.1:9501`, conflicts open
 in a **dedicated diff child window**, and 5 MCP tools (`chatnet_status`,
 `chatnet_list_agents`, `chatnet_list_versions`, `chatnet_resolve_conflict`,
 `chatnet_request_delete`) expose the hub to AI clients. See
@@ -120,7 +120,7 @@ with a short rationale so agents and contributors can see why things are the way
 | 2026-12-31 | Single-source brand registry `brand.json` at the repo root, consumed by `crates/orion-core/src/brand.rs` (compile-time embed) and `src/lib/brand.ts` | Proper nouns, `repoUrl`, and `poweredByUrl` are defined once and shared by the Rust core, the Web Share page, and the React UI |
 | 2026-12-31 | MCP server implemented as Streamable HTTP on `127.0.0.1:19317/mcp` in `orion-core::mcp`, 23 tools, no sidecar process | Loopback-only HTTP keeps AI clients local and avoids a separate SDK/process; one engine serves UI and MCP |
 | 2026-12-31 | Settings persisted as `settings.json` in the app config dir (`src-tauri/src/settings.rs`), surfaced by a split Settings & About page | Simple JSON store with `settings_get`/`settings_update` commands; About tab embeds `scripts/generate-licenses.mjs` output |
-| 2026-12-31 | Download Assistant drives an external `aria2c` subprocess over localhost JSON-RPC 2.0 (`orion-core::downloader`), never linking aria2 | Motrix-style download engine while keeping `orion-core` MIT-licensed; system `aria2c` (or a user-set path) does the actual work |
+| 2026-12-31 | Download Assistant drives an external `aria2c` subprocess over localhost JSON-RPC 2.0 (`orion-core::downloader`), never linking aria2 | Motrix-style download engine while keeping `orion-core` Apache-2.0; system `aria2c` (or a user-set path) does the actual work |
 | 2026-12-31 | macOS HIG padded Dock icon: 824×824 squircle on a 1024×1024 transparent canvas, regenerated across `src-tauri/icons/` and `src/assets/app-icon.png` | Complies with macOS icon padding guidance and gives one source for all platform sizes |
 | 2026-12-31 | Native shell polish: pinned header/titlebar with independent content scroll, `user-select: none` chrome, and browser-only shortcuts disabled in Tauri mode | Desktop app should not behave like a web page (no accidental reload/zoom/print, no text selection on chrome) |
-| 2026-12-31 | Omini Chat Net hub in `orion-core::chatnet`: SQLCipher-encrypted SQLite under `~/Documents/Omini Chat/`, built-in Fluent 2 web console on `127.0.0.1:19420`, per-agent TCP write locks, append-only version history, 5 `chatnet_*` MCP tools | Centralized storage & sync hub for Omini Chat clients with AI governed to append-only writes and user-authorized deletes; web console gives clients a zero-install REST surface |
+| 2026-12-31 | Omini Chat Net hub in `orion-core::chatnet`: SQLCipher-encrypted SQLite under `~/Documents/Omini Chat/`, built-in Fluent 2 web console on `127.0.0.1:9501`, per-agent TCP write locks, append-only version history, 5 `chatnet_*` MCP tools | Centralized storage & sync hub for Omini Chat clients with AI governed to append-only writes and user-authorized deletes; web console gives clients a zero-install REST surface |

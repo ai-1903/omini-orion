@@ -7,7 +7,7 @@ About), `DropZone` + `PathPickerField` inputs, live Omini Net transfer progress,
 Pack tar options, Batch Unzip filename workbench, QR Studio styling, the Motrix-style
 Download Assistant over an external `aria2c` sidecar, the local MCP Streamable HTTP
 server, and the Omini Chat Net hub (SQLCipher core, built-in web console on
-`127.0.0.1:19420`, diff child window, `DeleteAuthBanner`). All twelve core modules are
+`127.0.0.1:9501`, diff child window, `DeleteAuthBanner`). All twelve core modules are
 implemented in `orion-core` (57 unit tests, 54 Tauri commands, 9 implemented apps,
 23 MCP tools). See [../mvp.md](../mvp.md).
 
@@ -95,7 +95,7 @@ Every app in the matrix follows the same four-layer pattern:
 | Network | File Transport | `file-transfer` | Two tabs: **Omini Net** peer-to-peer transfer (LocalSend v2 discovery + HTTPS send/receive, live progress/speed card, incoming receives confirmed by the global `IncomingTransferBanner`, panel in `src/apps/file-transfer/OminiNetPanel.tsx`) and **HTTP Web Share** folder sharing with a QR link | `transfer`, `localsend` | UI + core + MCP |
 | Network | Download Assistant | `download-assistant` | Motrix-style download manager: spawns the external `aria2c` binary and controls it over localhost JSON-RPC 2.0; HTTP/HTTPS, Magnet, and `.torrent` tasks with pause/resume/remove, live speed/progress, and the `设置 → 下载助理` preferences tab (`src/apps/download-assistant/DownloadAssistantPanel.tsx`, `src/components/DownloadPreferences.tsx`) | `downloader` | UI + core + MCP (`download_status`, `download_add_uri`) |
 | Intelligence | MCP Server | `mcp-server` | Manage the local MCP Streamable HTTP server on `127.0.0.1:19317/mcp`: start/stop, copy the connection config, and browse the 23 exposed tools (`src/apps/mcp/McpPanel.tsx`) | `mcp` | UI + core implemented (self-managed via `mcp_*` Tauri commands) |
-| Intelligence | 聊天网络 (Chat Network) | `chat-network` | **Omini Chat Net** — centralized storage & sync hub for Omini Chat: SQLCipher-encrypted database of devices/agents/version history, invite-code pairing, per-agent TCP write locks, multi-hub replication with a Primary Hub, the built-in Fluent 2 web console on `127.0.0.1:19420`, a dedicated diff child window, the global danger-highlighted `DeleteAuthBanner`, and 5 `chatnet_*` MCP tools (`src/apps/chat-network/`) | `chatnet` | UI + core + MCP |
+| Intelligence | 聊天网络 (Chat Network) | `chat-network` | **Omini Chat Net** — centralized storage & sync hub for Omini Chat: SQLCipher-encrypted database of devices/agents/version history, invite-code pairing, per-agent TCP write locks, multi-hub replication with a Primary Hub, the built-in Fluent 2 web console on `127.0.0.1:9501`, a dedicated diff child window, the global danger-highlighted `DeleteAuthBanner`, and 5 `chatnet_*` MCP tools (`src/apps/chat-network/`) | `chatnet` | UI + core + MCP |
 
 ### Omini Net broadcast convention
 
@@ -163,7 +163,7 @@ The Download Assistant (`crates/orion-core/src/downloader.rs`, panel in
 `src/apps/download-assistant/DownloadAssistantPanel.tsx`) follows Motrix: it spawns the
 external **`aria2c`** binary as a subprocess and drives it over **localhost JSON-RPC 2.0**
 (port from settings, default `16800`, authenticated with an `aria2.rpc-secret` token).
-aria2 is never linked into the binary, so `orion-core` keeps its MIT license. The engine
+aria2 is never linked into the binary, so `orion-core` keeps its Apache-2.0 license. The engine
 resolves the binary through `downloader::find_aria2c`: a non-empty custom path from
 settings wins, then a bundled sidecar next to the executable (and its `binaries/`
 subdirectory) is probed **before** `PATH`, followed by the common install locations —
@@ -199,7 +199,7 @@ The Chat Network app (`crates/orion-core/src/chatnet.rs`, panel in
 history) under `~/Documents/Omini Chat/`, invite-code / QR pairing, per-agent TCP write
 locks with heartbeat TTL, and LAN multi-hub replication where one instance is the
 **Primary Hub** / Trusted Source. While running, the hub serves a built-in **Fluent 2
-desktop web console** (offline, Simplified Chinese) at `127.0.0.1:19420` plus the REST
+desktop web console** (offline, Simplified Chinese) at `127.0.0.1:9501` plus the REST
 surface `/api/chatnet/v1/*`. Conflicts open in a **dedicated diff child window**
 (`chatnet_open_diff_window` → `index.html?window=chatnet-diff`, rendered by
 `src/apps/chat-network/DiffWindowView.tsx`) with keep-local / keep-remote / AI-merge

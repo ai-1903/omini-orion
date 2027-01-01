@@ -2,7 +2,7 @@
 //!
 //! Omini ORION spawns the external `aria2c` binary as a subprocess and controls it
 //! exclusively over localhost JSON-RPC 2.0 (`http://127.0.0.1:<rpc_port>/jsonrpc`).
-//! aria2 is never linked into the binary, so this crate stays MIT-licensed.
+//! aria2 is never linked into the binary, so this crate stays Apache-2.0.
 
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};

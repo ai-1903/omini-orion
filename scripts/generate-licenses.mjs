@@ -7,6 +7,7 @@
  *    resolved via node_modules/<pkg>/package.json
  *  - cargo: direct dependencies of workspace members (omini-orion, orion-core),
  *    resolved via `cargo metadata --format-version 1`
+ *  - sidecar: bundled external binaries (aria2c), always declared
  *
  * Output: src/assets/licenses.json
  *
@@ -161,6 +162,44 @@ function collectCargoPackages() {
   return entries;
 }
 
+/** Detect the local aria2c version; falls back to a minimum-version label. */
+function detectAria2Version() {
+  const candidates = [
+    join(ROOT, "src-tauri", "binaries", "aria2c-aarch64-apple-darwin"),
+    join(ROOT, "src-tauri", "binaries", "aria2c-x86_64-apple-darwin"),
+    "aria2c",
+  ];
+  for (const bin of candidates) {
+    try {
+      const stdout = execFileSync(bin, ["--version"], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+        timeout: 5000,
+      });
+      const match = stdout.match(/aria2 version ([0-9][0-9A-Za-z.+-]*)/i);
+      if (match) return match[1];
+    } catch {
+      // Try the next candidate.
+    }
+  }
+  return "1.37+";
+}
+
+/** Collect bundled external-binary entries (always included). */
+function collectSidecarPackages() {
+  return [
+    {
+      name: "aria2",
+      version: detectAria2Version(),
+      ecosystem: "sidecar",
+      license: "GPL-2.0-or-later",
+      description:
+        "External sidecar download engine invoked over localhost JSON-RPC 2.0 (separate process, not statically linked).",
+      url: "https://github.com/aria2/aria2",
+    },
+  ];
+}
+
 /** Deduplicate by ecosystem:name, sort, and validate entries. */
 function normalizePackages(entries) {
   const byKey = new Map();
@@ -185,6 +224,7 @@ function main() {
   const packages = normalizePackages([
     ...collectNpmPackages(),
     ...collectCargoPackages(),
+    ...collectSidecarPackages(),
   ]);
 
   const output = {
@@ -197,8 +237,9 @@ function main() {
 
   const npmCount = packages.filter((p) => p.ecosystem === "npm").length;
   const cargoCount = packages.filter((p) => p.ecosystem === "cargo").length;
+  const sidecarCount = packages.filter((p) => p.ecosystem === "sidecar").length;
   console.log(
-    `Wrote ${OUTPUT_PATH}\n  npm: ${npmCount} packages, cargo: ${cargoCount} packages`,
+    `Wrote ${OUTPUT_PATH}\n  npm: ${npmCount} packages, cargo: ${cargoCount} packages, sidecar: ${sidecarCount} binaries`,
   );
 }
 

@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "license": "Apache-2.0",
   "description": "Omini Omni-domain Runtime & Intelligent Orchestration Nexus",
   "scripts": {
     "dev": "vite",

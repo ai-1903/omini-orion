@@ -41,7 +41,7 @@ Under the hood:
   passwords from `{num}` and `{filename}` slice rules; the `downloader` module spawns the
   external `aria2c` binary and drives it over localhost JSON-RPC 2.0 (`aria2.addUri`,
   `aria2.addTorrent`, pause/resume/remove, global stats) while keeping aria2 out of the
-  binary so the crate stays MIT; the `chatnet` module implements the Omini Chat Net hub —
+  binary so the crate stays Apache-2.0; the `chatnet` module implements the Omini Chat Net hub —
   a SQLCipher-encrypted database, invite/pairing flow, per-agent TCP write locks, the
   append-only version history with conflict detection, multi-hub replication, the dual
   local HTTP servers (`127.0.0.1:9501` web console + REST API with localhost CORS and
