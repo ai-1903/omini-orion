@@ -116,6 +116,52 @@ pub struct DownloadTask {
     pub percent: f64, // 0.0..=100.0
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TaskbarProgress {
+    Clear,
+    Indeterminate,
+    Percent(u64),
+}
+
+/// Weight active downloads by bytes, widening before summing and scaling.
+pub fn compute_active_download_progress(tasks: &[DownloadTask]) -> TaskbarProgress {
+    let mut active = tasks
+        .iter()
+        .filter(|task| task.status == "active")
+        .peekable();
+    if active.peek().is_none() {
+        return TaskbarProgress::Clear;
+    }
+    let (completed, total) = active.fold((0u128, 0u128), |(done, size), task| {
+        (
+            done + u128::from(task.completed_length),
+            size + u128::from(task.total_length),
+        )
+    });
+    if total == 0 {
+        TaskbarProgress::Indeterminate
+    } else {
+        TaskbarProgress::Percent(((completed * 100 / total).min(100)) as u64)
+    }
+}
+
+pub fn is_running() -> bool {
+    matches!(probe_engine(), EngineProbe::Running)
+}
+
+/// Query only the fields needed for background progress updates.
+pub async fn active_download_progress() -> Result<TaskbarProgress> {
+    let keys = json!(["gid", "status", "completedLength", "totalLength"]);
+    let value = active_rpc()?.call("aria2.tellActive", vec![keys]).await?;
+    let tasks: Vec<_> = value
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(parse_task)
+        .collect();
+    Ok(compute_active_download_progress(&tasks))
+}
+
 /// Snapshot of the Download Assistant engine and its task list.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -965,6 +1011,63 @@ mod tests {
     use axum::{Json, Router};
     use std::sync::Arc;
     use tokio::net::TcpListener;
+
+    fn task(status: &str, done: u64, total: u64) -> DownloadTask {
+        parse_task(&json!({
+            "gid": "1", "status": status, "completedLength": done.to_string(),
+            "totalLength": total.to_string()
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn empty_progress_clears() {
+        assert_eq!(
+            compute_active_download_progress(&[]),
+            TaskbarProgress::Clear
+        );
+    }
+
+    #[test]
+    fn inactive_progress_clears() {
+        for status in ["paused", "error", "complete", "removed", "waiting"] {
+            assert_eq!(
+                compute_active_download_progress(&[task(status, 1, 2)]),
+                TaskbarProgress::Clear
+            );
+        }
+    }
+
+    #[test]
+    fn progress_weights_bytes_and_caps_at_100() {
+        let tasks = [task("active", 5, 10), task("active", 10, 90)];
+        assert_eq!(
+            compute_active_download_progress(&tasks),
+            TaskbarProgress::Percent(15)
+        );
+        let huge = task("active", u64::MAX, u64::MAX - 1);
+        assert_eq!(
+            compute_active_download_progress(&[huge.clone(), huge]),
+            TaskbarProgress::Percent(100)
+        );
+    }
+
+    #[test]
+    fn unknown_progress_is_indeterminate() {
+        assert_eq!(
+            compute_active_download_progress(&[task("active", 0, 0)]),
+            TaskbarProgress::Indeterminate
+        );
+    }
+
+    #[test]
+    fn progress_ignores_paused_bytes() {
+        let tasks = [task("active", 1, 3), task("paused", 90, 100)];
+        assert_eq!(
+            compute_active_download_progress(&tasks),
+            TaskbarProgress::Percent(33)
+        );
+    }
 
     #[derive(Clone, Default)]
     struct MockState {

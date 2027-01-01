@@ -1,6 +1,7 @@
 //! Thin Tauri adapter: every command here delegates to `orion-core`.
 
 mod compare_commands;
+mod download_progress;
 mod settings;
 
 use orion_core::compare::LanShareSessionManager;
@@ -150,18 +151,25 @@ fn mcp_status() -> McpStatus {
 #[tauri::command]
 async fn download_status(app: AppHandle) -> Result<DownloadStatus> {
     let settings = settings::load(&app);
-    Ok(downloader::status(&settings.downloader).await)
+    let status = downloader::status(&settings.downloader).await;
+    let progress = downloader::compute_active_download_progress(&status.tasks);
+    download_progress::update(&app, Some(progress));
+    Ok(status)
 }
 
 #[tauri::command]
 async fn download_start_engine(app: AppHandle) -> Result<DownloadStatus> {
     let settings = settings::load(&app);
-    downloader::start(&settings.downloader).await
+    let status = downloader::start(&settings.downloader).await?;
+    let progress = downloader::compute_active_download_progress(&status.tasks);
+    download_progress::update(&app, Some(progress));
+    Ok(status)
 }
 
 #[tauri::command]
-async fn download_stop_engine() {
-    downloader::stop().await
+async fn download_stop_engine(app: AppHandle) {
+    downloader::stop().await;
+    download_progress::update(&app, None);
 }
 
 #[tauri::command]
@@ -175,7 +183,9 @@ async fn download_add_uri(
     split: Option<u32>,
 ) -> Result<String> {
     let settings = settings::load(&app);
-    downloader::add_uri(uris, dir, out, headers, user_agent, split, &settings.downloader).await
+    let result = downloader::add_uri(uris, dir, out, headers, user_agent, split, &settings.downloader).await;
+    download_progress::update(&app, None);
+    result
 }
 
 #[tauri::command]
@@ -185,7 +195,9 @@ async fn download_add_torrent(
     dir: Option<String>,
 ) -> Result<String> {
     let settings = settings::load(&app);
-    downloader::add_torrent(&PathBuf::from(torrent_path), dir, &settings.downloader).await
+    let result = downloader::add_torrent(&PathBuf::from(torrent_path), dir, &settings.downloader).await;
+    download_progress::update(&app, None);
+    result
 }
 
 #[tauri::command]
@@ -599,7 +611,7 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
             "tray_quit" => {
                 let handle = app.clone();
                 tauri::async_runtime::spawn(async move {
-                    downloader::stop().await;
+                    download_stop_engine(handle.clone()).await;
                     localsend::stop().await;
                     mcp::stop().await;
                     chatnet::stop().await;
@@ -757,6 +769,7 @@ fn setup_incoming_handler(app_handle: AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(download_progress::DownloadProgress::default())
         .manage(Arc::new(LanShareSessionManager::new()))
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
