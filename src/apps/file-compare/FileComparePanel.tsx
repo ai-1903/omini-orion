@@ -1,3 +1,4 @@
+import { createViewCache } from "../../lib/viewCache";
 import { useState } from "react";
 import {
   Badge,
@@ -77,36 +78,38 @@ const date = (time: number | null) =>
   time === null ? "—" : new Date(time).toLocaleString("zh-CN", { hour12: false });
 const pageSize = 50;
 
+const useCompareView = createViewCache({
+  dirs: { left: "", right: "" },
+  result: undefined as (Result & { addedSide: Side }) | undefined,
+  filter: "total" as Filter,
+  page: 0,
+  busy: false,
+  error: "",
+  notice: "",
+});
+
 export default function FileComparePanel({ addedSide }: { addedSide: Side }) {
-  const [dirs, setDirs] = useState({ left: "", right: "" });
-  const [result, setResult] = useState<Result>();
-  const [filter, setFilter] = useState<Filter>("total");
-  const [page, setPage] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [{ dirs, result, filter, page, busy, error, notice }, update] = useCompareView();
   const [checks, setChecks] = useState<Checks & { name: string }>();
   const [migration, setMigration] = useState<{ srcPath: string; dstDir: string; relPath: string }>();
   const ready = !!(dirs.left.trim() && dirs.right.trim());
   const entries = filter === "total" ? result?.entries : result?.entries.filter((e) => e.status === filter);
   async function run(job: () => Promise<unknown>) {
-    setBusy(true);
-    setError("");
-    setNotice("");
+    update({ busy: true, error: "", notice: "" });
     try {
       await job();
     } catch (e) {
-      setError(errorText(e));
+      update({ error: errorText(e) });
     } finally {
-      setBusy(false);
+      update({ busy: false });
     }
   }
   async function compare() {
-    setResult(undefined);
-    setPage(0);
-    setResult(
-      await call<Result>("compare_directories", { leftDir: dirs.left, rightDir: dirs.right, addedSide }),
-    );
+    update({ result: undefined, page: 0 });
+    const result = await call<Result>("compare_directories", {
+      leftDir: dirs.left, rightDir: dirs.right, addedSide,
+    });
+    update({ result: { ...result, addedSide } });
   }
   function file(entry: Entry, side: Side) {
     const meta = entry[side];
@@ -203,11 +206,14 @@ export default function FileComparePanel({ addedSide }: { addedSide: Side }) {
                 disabled={busy}
                 value={srcDir}
                 onChange={(v) => {
-                  setDirs({ ...dirs, [side]: v });
-                  setResult(undefined);
-                  setNotice("");
-                  setError("");
-                  setFilter("total");
+                  update({
+                    dirs: { ...dirs, [side]: v },
+                    result: undefined,
+                    notice: "",
+                    error: "",
+                    filter: "total",
+                    page: 0,
+                  });
                 }}
               />
               <div className="compare-row" style={{ marginTop: 10, flexWrap: "wrap" }}>
@@ -224,7 +230,7 @@ export default function FileComparePanel({ addedSide }: { addedSide: Side }) {
                         mode: "tar.gz",
                         compressionLevel: 6,
                       });
-                      setNotice("已打包至 " + path);
+                      update({ notice: "已打包至 " + path });
                     })
                   }
                 >
@@ -241,7 +247,7 @@ export default function FileComparePanel({ addedSide }: { addedSide: Side }) {
                         "compare_sync_directories",
                         { srcDir, dstDir },
                       );
-                      setNotice(`同步完成，已复制 ${r.copiedCount} 个文件，跳过 ${r.skippedCount} 个文件。`);
+                      update({ notice: `同步完成，已复制 ${r.copiedCount} 个文件，跳过 ${r.skippedCount} 个文件。` });
                       await compare();
                     })
                   }
@@ -282,14 +288,13 @@ export default function FileComparePanel({ addedSide }: { addedSide: Side }) {
             shape="circular"
             checked={filter === k}
             onClick={() => {
-              setFilter(k);
-              setPage(0);
+              update({ filter: k, page: 0 });
             }}
           >
             {filters[k]} {result?.summary[k] ?? 0}
           </ToggleButton>
         ))}
-        <Caption1>按大小和修改日期对比，{labels[addedSide]}独有的文件标为新增。</Caption1>
+        <Caption1>按大小和修改日期对比，{labels[result?.addedSide ?? addedSide]}独有的文件标为新增。</Caption1>
       </div>
       <div style={{ maxHeight: "55vh", overflow: "auto" }}>
         {entries?.slice(page * pageSize, (page + 1) * pageSize).map((entry) => (
@@ -305,11 +310,11 @@ export default function FileComparePanel({ addedSide }: { addedSide: Side }) {
       </div>
       {entries && entries.length > pageSize && (
         <div className="compare-row">
-          <Button disabled={!page} onClick={() => setPage(page - 1)}>
+          <Button disabled={!page} onClick={() => update({ page: page - 1 })}>
             上一页
           </Button>
           {page + 1} / {Math.ceil(entries.length / pageSize)}
-          <Button disabled={(page + 1) * pageSize >= entries.length} onClick={() => setPage(page + 1)}>
+          <Button disabled={(page + 1) * pageSize >= entries.length} onClick={() => update({ page: page + 1 })}>
             下一页
           </Button>
         </div>

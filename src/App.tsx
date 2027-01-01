@@ -25,6 +25,9 @@ import MegaMenu from "./components/MegaMenu";
 import { PageEnter } from "./components/Motion";
 import { call, isTauri } from "./lib/ipc";
 
+const DuplicateFilesPanel = lazy(() => import("./apps/file-audit/DuplicateFilesPanel"));
+const LargeFilesPanel = lazy(() => import("./apps/file-audit/LargeFilesPanel"));
+const BatchRenamePanel = lazy(() => import("./apps/batch-rename/BatchRenamePanel"));
 const PortGuardPanel = lazy(() => import("./apps/port-guard/PortGuardPanel"));
 const MediaTransferPanel = lazy(() => import("./apps/media-transfer/MediaTransferPanel"));
 const CoderPanel = lazy(() => import("./apps/coder/CoderPanel"));
@@ -106,6 +109,12 @@ const useStyles = makeStyles({
 
 function Panel({ id }: { id: AppId }) {
   switch (id) {
+    case "duplicate-files":
+      return <DuplicateFilesPanel />;
+    case "large-files":
+      return <LargeFilesPanel />;
+    case "batch-rename":
+      return <BatchRenamePanel />;
     case "port-guard":
       return <PortGuardPanel />;
     case "media-transfer":

@@ -14,6 +14,7 @@ use orion_core::chatnet::{
     self, ChatAgent, ChatHubPeer, ChatInvite, ChatNetStatus, ChatVersion, PendingDeleteAuth,
 };
 use orion_core::checksum::ChecksumResult;
+use orion_core::{file_audit, rename};
 use orion_core::downloader::DownloadStatus;
 use orion_core::localsend::{
     self, OminiNetPeer, OminiNetSendResult, OminiNetStatus, TransferProgress,
@@ -369,6 +370,41 @@ fn transfer_status() -> Option<TransferInfo> {
 #[tauri::command]
 fn transfer_stop() {
     transfer::stop()
+}
+
+#[tauri::command]
+async fn audit_scan_duplicates(
+    root_dir: PathBuf,
+    min_size_bytes: Option<u64>,
+) -> Result<file_audit::DuplicateScanResult> {
+    run_blocking(move || file_audit::scan_duplicate_files(&root_dir, min_size_bytes.unwrap_or(1))).await
+}
+
+#[tauri::command]
+async fn audit_scan_large_files(
+    root_dir: PathBuf,
+    min_size_mb: u64,
+    limit: Option<usize>,
+) -> Result<file_audit::LargeFileScanResult> {
+    run_blocking(move || file_audit::scan_large_files(&root_dir, min_size_mb, limit.unwrap_or(200))).await
+}
+
+#[tauri::command]
+async fn audit_delete_file(path: PathBuf) -> Result<()> {
+    run_blocking(move || file_audit::delete_audit_file(&path)).await
+}
+
+#[tauri::command]
+async fn batch_rename_preview(
+    paths: Vec<String>,
+    options: rename::RenameOptions,
+) -> Result<Vec<rename::RenamePreviewItem>> {
+    run_blocking(move || rename::preview_batch_rename(&paths, &options)).await
+}
+
+#[tauri::command]
+async fn batch_rename_apply(pairs: Vec<rename::RenamePair>) -> Result<rename::RenameApplyResult> {
+    run_blocking(move || rename::apply_batch_rename(&pairs)).await
 }
 
 #[tauri::command]
@@ -920,6 +956,11 @@ pub fn run() {
             transfer_start,
             transfer_status,
             transfer_stop,
+            audit_scan_duplicates,
+            audit_scan_large_files,
+            audit_delete_file,
+            batch_rename_preview,
+            batch_rename_apply,
             omininet_status,
             omininet_start,
             omininet_stop,

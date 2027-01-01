@@ -1,4 +1,7 @@
 export type AppId =
+  | "duplicate-files"
+  | "large-files"
+  | "batch-rename"
   | "port-guard"
   | "media-transfer"
   | "coder"
@@ -25,6 +28,9 @@ export type MenuCategoryId =
 export type TopMenuId = "omini" | MenuCategoryId;
 
 export type IconName =
+  | "duplicate-files"
+  | "large-files"
+  | "batch-rename"
   | "port-guard"
   | "media-transfer"
   | "coder"

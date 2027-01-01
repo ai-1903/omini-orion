@@ -18,6 +18,7 @@ use serde_json::{Value, json};
 use tokio::net::TcpListener;
 
 use crate::downloader::DownloadSettings;
+use crate::{file_audit, rename};
 use crate::qrcode::QrOptions;
 use crate::unzip::FilenameSliceRule;
 use crate::{
@@ -517,6 +518,43 @@ fn tool_catalog() -> Vec<Value> {
             "inputSchema": { "type": "object", "properties": {} }
         }),
         json!({
+            "name": "duplicate_files_scan",
+            "description": "Find duplicate files by size and SHA-256, ranked by wasted bytes.",
+            "inputSchema": {"type":"object","required":["rootDir"],"properties":{
+                "rootDir":{"type":"string"},"minSizeBytes":{"type":"integer","minimum":0,"default":1}
+            }}
+        }),
+        json!({
+            "name": "large_files_scan",
+            "description": "List the largest files above an inclusive MiB threshold.",
+            "inputSchema": {"type":"object","required":["rootDir","minSizeMb"],"properties":{
+                "rootDir":{"type":"string"},"minSizeMb":{"type":"integer","minimum":0},
+                "limit":{"type":"integer","minimum":0,"default":200}
+            }}
+        }),
+        json!({
+            "name": "batch_rename_preview",
+            "description": "Preview filename changes and conflicts. Replacement supports date tokens and ${} counters.",
+            "inputSchema": {"type":"object","required":["paths","options"],"properties":{
+                "paths":{"type":"array","items":{"type":"string"}},
+                "options":{"type":"object","properties":{
+                    "search":{"type":"string"},"replace":{"type":"string"},
+                    "useRegex":{"type":"boolean"},"caseSensitive":{"type":"boolean"},
+                    "matchAll":{"type":"boolean"},"enumerateItems":{"type":"boolean"},
+                    "applyTo":{"type":"string","enum":["name","extension","both"],"default":"name"},
+                    "textCase":{"type":"string","enum":["none","lower","upper","title","capitalize"],"default":"none"}
+                }}
+            }}
+        }),
+        json!({
+            "name": "batch_rename_apply",
+            "description": "Rename files within their directories. Pass the returned undoPairs as items to undo.",
+            "inputSchema": {"type":"object","required":["items"],"properties":{
+                "items":{"type":"array","items":{"type":"object","required":["sourcePath","targetPath"],
+                    "properties":{"sourcePath":{"type":"string"},"targetPath":{"type":"string"}}}}
+            }}
+        }),
+        json!({
             "name": "omininet_status",
             "description": "Get Omini Net (LocalSend v2) status, peers, and received files.",
             "inputSchema": { "type": "object", "properties": {} }
@@ -853,6 +891,28 @@ async fn call_tool(name: &str, args: Value) -> std::result::Result<String, Strin
             .await?;
             Ok("stopped".into())
         }
+        "duplicate_files_scan" => {
+            let root = PathBuf::from(arg_str(&args, "rootDir")?);
+            let min = args.get("minSizeBytes").map_or(Ok(1), |v| v.as_u64().ok_or("Invalid minSizeBytes"))?;
+            to_json(&run_blocking(move || file_audit::scan_duplicate_files(&root, min)).await?)
+        }
+        "large_files_scan" => {
+            let root = PathBuf::from(arg_str(&args, "rootDir")?);
+            let min = args["minSizeMb"].as_u64().ok_or("Invalid minSizeMb")?;
+            let limit = args.get("limit").map_or(Ok(200), |v| v.as_u64().ok_or("Invalid limit"))?;
+            let limit = usize::try_from(limit).map_err(|_| "Invalid limit")?;
+            to_json(&run_blocking(move || file_audit::scan_large_files(&root, min, limit)).await?)
+        }
+        "batch_rename_preview" => {
+            let paths = arg_str_array(&args, "paths")?;
+            let options = serde_json::from_value(args["options"].clone()).map_err(|e| e.to_string())?;
+            to_json(&run_blocking(move || rename::preview_batch_rename(&paths, &options)).await?)
+        }
+        "batch_rename_apply" => {
+            let items: Vec<rename::RenamePair> = serde_json::from_value(args["items"].clone())
+                .map_err(|e| e.to_string())?;
+            to_json(&run_blocking(move || rename::apply_batch_rename(&items)).await?)
+        }
         "omininet_status" => to_json(&localsend::status().await),
         "omininet_start" => {
             let name = arg_opt_str(&args, "name");
@@ -971,6 +1031,31 @@ mod tests {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpStream;
 
+    #[tokio::test]
+    async fn audit_and_rename_tools() {
+        async fn call(name: &str, args: Value) -> Value {
+            serde_json::from_str(&call_tool(name, args).await.unwrap()).unwrap()
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let source = root.join("a.txt");
+        std::fs::write(&source, "abc").unwrap();
+        std::fs::write(root.join("b.txt"), "abc").unwrap();
+        let duplicates = call("duplicate_files_scan", json!({"rootDir":root})).await;
+        assert_eq!(duplicates["totalWastedBytes"], 3);
+        let large = call("large_files_scan", json!({"rootDir":root,"minSizeMb":0})).await;
+        assert_eq!(large["totalMatchedBytes"], 6);
+        let preview = call("batch_rename_preview", json!({
+            "paths":[source], "options":{"search":"a","replace":"c"}
+        })).await;
+        assert_eq!(preview[0]["newName"], "c.txt");
+        let applied = call("batch_rename_apply", json!({"items":preview})).await;
+        assert_eq!(applied["renamedCount"], 1);
+        assert!(root.join("c.txt").exists());
+        call("batch_rename_apply", json!({"items":applied["undoPairs"]})).await;
+        assert_eq!(std::fs::read(source).unwrap(), b"abc");
+    }
+
     /// Minimal HTTP/1.1 client over loopback so the test does not depend on TLS setup.
     async fn http_request(port: u16, method: &str, body: Option<&str>) -> (u16, String) {
         let mut stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
@@ -1030,8 +1115,8 @@ mod tests {
         // Port 0 picks a free ephemeral port so the test never collides with a running app.
         let started = start(Some(0)).await.unwrap();
         assert!(started.running);
-        assert_eq!(started.tool_count, 30);
-        assert_eq!(started.tools.len(), 30);
+        assert_eq!(started.tool_count, 34);
+        assert_eq!(started.tools.len(), 34);
         assert_eq!(started.endpoint, format!("http://127.0.0.1:{}/mcp", started.port));
         let port = started.port;
 
@@ -1041,7 +1126,7 @@ mod tests {
         let health: Value = serde_json::from_str(&body).unwrap();
         assert_eq!(health["name"], "omini-orion");
         assert_eq!(health["protocolVersion"], "2024-11-05");
-        assert_eq!(health["toolCount"], 30);
+        assert_eq!(health["toolCount"], 34);
 
         // initialize.
         let response = rpc(
@@ -1105,6 +1190,10 @@ mod tests {
             "transfer_start",
             "transfer_status",
             "transfer_stop",
+            "duplicate_files_scan",
+            "large_files_scan",
+            "batch_rename_preview",
+            "batch_rename_apply",
             "omininet_status",
             "omininet_start",
             "omininet_stop",

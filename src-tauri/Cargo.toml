@@ -1,6 +1,6 @@
 [package]
 name = "omini-orion"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 description = "Omini Omni-domain Runtime & Intelligent Orchestration Nexus"
 license = "Apache-2.0"
@@ -16,7 +16,7 @@ tauri-build = { version = "2", features = [] }
 axum = "0.8"
 reqwest = { version = "0.13", default-features = false }
 tokio = { version = "1", features = ["time", "net", "sync", "rt"] }
-tauri = { version = "2", features = ["tray-icon"] }
+tauri = { version = "2", features = ["tray-icon", "protocol-asset"] }
 tauri-plugin-autostart = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-notification = "2"

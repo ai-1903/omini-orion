@@ -1,6 +1,6 @@
 [package]
 name = "orion-core"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 description = "Core engine for Omini ORION — UI-agnostic runtime and app modules"
 license = "Apache-2.0"
@@ -33,3 +33,8 @@ rusqlite = { version = "0.37", features = ["bundled-sqlcipher-vendored-openssl"]
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp", "gif", "ico", "tiff"] }
 webp = { version = "0.3", default-features = false }
 tempfile = "3"
+regex = "1"
+time = { version = "0.3", features = ["local-offset"] }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["fs"] }

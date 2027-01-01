@@ -1,5 +1,8 @@
 import type { ReactElement } from "react";
 import {
+  Copy24Regular,
+  Storage24Regular,
+  Rename24Regular,
   Shield24Regular,
   Image24Regular,
   CodeBlock24Regular,
@@ -17,6 +20,9 @@ import {
 import type { IconName } from "./types";
 
 const ICONS: Record<IconName, ReactElement> = {
+  "duplicate-files": <Copy24Regular />,
+  "large-files": <Storage24Regular />,
+  "batch-rename": <Rename24Regular />,
   "port-guard": <Shield24Regular />,
   "media-transfer": <Image24Regular />,
   "coder": <CodeBlock24Regular />,

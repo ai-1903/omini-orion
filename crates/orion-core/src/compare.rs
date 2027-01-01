@@ -55,11 +55,11 @@ pub struct CompareResult {
     pub summary: CompareSummary,
 }
 
-fn millis(t: SystemTime) -> u64 {
+pub(crate) fn millis(t: SystemTime) -> u64 {
     t.duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64
 }
 
-fn kind(ext: &str) -> &'static str {
+pub(crate) fn kind(ext: &str) -> &'static str {
     match ext {
         "rs" | "js" | "jsx" | "ts" | "tsx" | "py" | "java" | "c" | "h" | "cpp" | "cs" | "go"
         | "swift" | "html" | "css" | "json" | "yaml" | "yml" | "toml" | "xml" | "sh" | "php"

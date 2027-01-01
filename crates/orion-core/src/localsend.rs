@@ -180,6 +180,8 @@ pub struct MulticastDto {
     pub download: bool,
     #[serde(default)]
     pub announce: bool,
+    #[serde(default)]
+    pub announcement: bool,
 }
 
 /// Device information sent in register and prepare-upload requests.
@@ -707,6 +709,7 @@ impl NetState {
             protocol: PROTOCOL.to_string(),
             download: false,
             announce,
+            announcement: announce,
         }
     }
 
@@ -1426,9 +1429,8 @@ impl axum::serve::Listener for TlsListener {
                 }
             };
             let _ = stream.set_nodelay(true);
-            match self.acceptor.accept(stream).await {
-                Ok(tls) => return (tls, addr),
-                Err(_) => continue,
+            if let Ok(Ok(tls)) = tokio::time::timeout(Duration::from_secs(5), self.acceptor.accept(stream)).await {
+                return (tls, addr);
             }
         }
     }
@@ -1448,7 +1450,7 @@ fn bind_multicast_socket() -> std::io::Result<StdUdpSocket> {
     socket.set_reuse_address(true)?;
     #[cfg(unix)]
     {
-        let _ = socket.set_reuse_port(true);
+        socket.set_reuse_port(true)?;
     }
     socket.bind(&SocketAddr::from(SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, DEFAULT_PORT)).into())?;
 
@@ -1478,11 +1480,11 @@ fn multicast_target() -> SocketAddr {
     SocketAddr::from(SocketAddrV4::new(MULTICAST_GROUP, DEFAULT_PORT))
 }
 
-async fn send_multicast_dto(socket: &UdpSocket, dto: &MulticastDto) -> Result<()> {
+async fn send_multicast_dto(socket: &UdpSocket, dto: &MulticastDto, target: SocketAddr) -> Result<()> {
     let payload = serde_json::to_vec(dto)
         .map_err(|e| OrionError::Other(format!("cannot serialize multicast message: {e}")))?;
     socket
-        .send_to(&payload, multicast_target())
+        .send_to(&payload, target)
         .await
         .map_err(|e| OrionError::Other(format!("multicast send failed: {e}")))?;
     Ok(())
@@ -1494,10 +1496,10 @@ async fn send_announce(state: &NetState) -> Result<()> {
         return Ok(());
     };
     let dto = state.multicast_dto(true);
-    send_multicast_dto(&socket, &dto).await
+    send_multicast_dto(&socket, &dto, multicast_target()).await
 }
 
-async fn multicast_receive_loop(state: Arc<NetState>, socket: Arc<UdpSocket>) {
+async fn multicast_receive_loop(state: Arc<NetState>, socket: Arc<UdpSocket>, target: SocketAddr) {
     let mut buffer = vec![0u8; 65536];
     loop {
         let (len, source) = match socket.recv_from(&mut buffer).await {
@@ -1510,23 +1512,18 @@ async fn multicast_receive_loop(state: Arc<NetState>, socket: Arc<UdpSocket>) {
         let Ok(message) = serde_json::from_slice::<MulticastDto>(&buffer[..len]) else {
             continue;
         };
-        // Ignore our own looped-back announcements.
-        if message.fingerprint.is_empty() || message.fingerprint == state.fingerprint {
-            continue;
-        }
         let Some(peer) = state.upsert_peer_from_multicast(&message, source.ip().to_string()) else {
             continue;
         };
-        if message.announce {
+        if message.announcement || message.announce {
             let state = state.clone();
             let socket = socket.clone();
             tokio::spawn(async move {
-                if state.register_with_peer(&peer).await.is_err() {
-                    // Fallback: multicast reply without the announce flag so peers
-                    // still learn about us without triggering another reply loop.
-                    let dto = state.multicast_dto(false);
-                    let _ = send_multicast_dto(&socket, &dto).await;
-                }
+                let dto = state.multicast_dto(false);
+                let _ = tokio::join!(
+                    send_multicast_dto(&socket, &dto, target),
+                    state.register_with_peer(&peer)
+                );
             });
         }
     }
@@ -1584,8 +1581,36 @@ pub async fn start(
     let local_ip = local_ipv4();
     let alias = format_broadcast_alias(&custom_name, &local_ip);
 
-    let identity = generate_tls_identity()?;
+    let mut running = start_instance(custom_name, local_ip, alias, save_dir, port).await?;
+    let state = running.state.clone();
 
+    // UDP discovery is optional on networks without multicast.
+    match bind_multicast_socket() {
+        Ok(std_socket) => match UdpSocket::from_std(std_socket) {
+            Ok(udp_socket) => {
+                let socket = Arc::new(udp_socket);
+                *lock(&state.multicast_socket) = Some(socket.clone());
+                let recv_state = state.clone();
+                let recv_socket = socket.clone();
+                running.multicast_task = Some(tokio::spawn(async move {
+                    multicast_receive_loop(recv_state, recv_socket, multicast_target()).await;
+                }));
+                let _ = send_announce(&state).await;
+            }
+            Err(_) => {}
+        },
+        Err(_) => {}
+    }
+
+    *running_slot().lock().await = Some(running);
+    Ok(state.status())
+}
+
+async fn start_instance(
+    custom_name: String, local_ip: String, alias: String,
+    save_dir: Option<String>, port: Option<u16>,
+) -> Result<Running> {
+    let identity = generate_tls_identity()?;
     // Bind the HTTPS listener; fall back to an ephemeral port when 53317 is taken.
     let listener = match match port {
         Some(requested) => TcpListener::bind((Ipv4Addr::UNSPECIFIED, requested)).await,
@@ -1657,33 +1682,12 @@ pub async fn start(
             .await;
     });
 
-    // UDP multicast discovery (best-effort: the HTTPS server works without it).
-    let mut multicast_task = None;
-    match bind_multicast_socket() {
-        Ok(std_socket) => match UdpSocket::from_std(std_socket) {
-            Ok(udp_socket) => {
-                let socket = Arc::new(udp_socket);
-                *lock(&state.multicast_socket) = Some(socket.clone());
-                let recv_state = state.clone();
-                let recv_socket = socket.clone();
-                multicast_task = Some(tokio::spawn(async move {
-                    multicast_receive_loop(recv_state, recv_socket).await;
-                }));
-                let _ = send_announce(&state).await;
-            }
-            Err(_) => {}
-        },
-        Err(_) => {}
-    }
-
-    *running_slot().lock().await = Some(Running {
-        state: state.clone(),
+    Ok(Running {
+        state,
         shutdown_tx: Some(shutdown_tx),
         server_task,
-        multicast_task,
-    });
-
-    Ok(state.status())
+        multicast_task: None,
+    })
 }
 
 /// Stops Omini Net, releasing the HTTPS port and multicast socket.
@@ -1810,6 +1814,12 @@ pub async fn send_files(peer_fingerprint: &str, paths: &[PathBuf]) -> Result<Omi
         }
     };
 
+    send_from(state, peer_fingerprint, paths).await
+}
+
+async fn send_from(
+    state: Arc<NetState>, peer_fingerprint: &str, paths: &[PathBuf],
+) -> Result<OminiNetSendResult> {
     let peer = lock(&state.peers)
         .get(peer_fingerprint)
         .cloned()
@@ -1995,6 +2005,56 @@ mod tests {
     use super::*;
 
     static TEST_GUARD: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+    #[tokio::test]
+    async fn two_orion_instances_register_and_transfer() {
+        let _guard = TEST_GUARD.lock().await;
+        ensure_crypto_provider();
+        let dir = tempfile::tempdir().unwrap();
+        let instance = |name: &str| start_instance(
+            "ORION".into(), "127.0.0.1".into(), "Omini ORION".into(),
+            Some(dir.path().join(name).display().to_string()), Some(0),
+        );
+        let a = instance("a").await.unwrap();
+        let b = instance("b").await.unwrap();
+        // Deliver the announcement over loopback so registration must work
+        // even when the multicast response cannot reach the sender.
+        let rx = Arc::new(UdpSocket::bind("127.0.0.1:0").await.unwrap());
+        let tx = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let addr = rx.local_addr().unwrap();
+        let task = tokio::spawn(multicast_receive_loop(b.state.clone(), rx, tx.local_addr().unwrap()));
+        for state in [&b.state, &a.state] {
+            let mut msg = serde_json::to_value(state.multicast_dto(true)).unwrap();
+            msg.as_object_mut().unwrap().remove("announce");
+            tx.send_to(&serde_json::to_vec(&msg).unwrap(), addr).await.unwrap();
+        }
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while a.state.sorted_peers().is_empty() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        }).await.unwrap();
+        let mut buffer = [0; 4096];
+        let len = tokio::time::timeout(Duration::from_secs(2), tx.recv(&mut buffer))
+            .await.unwrap().unwrap();
+        let reply: serde_json::Value = serde_json::from_slice(&buffer[..len]).unwrap();
+        assert_eq!(reply["announcement"], false);
+        assert_eq!(reply["announce"], false);
+        assert_eq!(reply["fingerprint"], b.state.fingerprint);
+        assert_eq!(b.state.sorted_peers().len(), 1);
+        assert_eq!(b.state.sorted_peers()[0].fingerprint, a.state.fingerprint);
+        assert_eq!(a.state.sorted_peers()[0].fingerprint, b.state.fingerprint);
+        let path = dir.path().join("hello.txt");
+        std::fs::write(&path, b"hello ORION").unwrap();
+        set_auto_accept_for_tests(true);
+        let result = send_from(a.state.clone(), &b.state.fingerprint, &[path]).await;
+        set_auto_accept_for_tests(false);
+        result.unwrap();
+        assert_eq!(std::fs::read(dir.path().join("b/hello.txt")).unwrap(), b"hello ORION");
+        assert_eq!(lock(&b.state.received).len(), 1);
+        task.abort();
+        a.server_task.abort();
+        b.server_task.abort();
+    }
 
     fn temp_dir(tag: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("orion-omininet-{tag}-{}", Uuid::new_v4()));
