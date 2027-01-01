@@ -1,3 +1,4 @@
+import { useUpdates } from "./lib/updater";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import {
   Badge,
@@ -126,6 +127,7 @@ export default function App() {
   const [activeTransferUrl, setActiveTransferUrl] = useState<string | null>(null);
 
   const preferences = useSettings();
+  const updates = useUpdates(preferences.data?.settings);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsSection>("general");
   const [welcomeOverride, setWelcomeOverride] = useState<boolean>();
@@ -231,7 +233,7 @@ export default function App() {
                   <Title2>设置</Title2>
                   <Button appearance="subtle" icon={<ArrowLeft20Regular />} onClick={handleGoHome}>返回工作台</Button>
                 </div>
-                <SettingsPage section={settingsTab} onSectionChange={setSettingsTab} {...data} saving={saving} error={error} save={save} onReplay={() => setWelcomeOverride(true)} />
+                <SettingsPage updates={updates} section={settingsTab} onSectionChange={setSettingsTab} {...data} saving={saving} error={error} save={save} onReplay={() => setWelcomeOverride(true)} />
               </main>
             </PageEnter>
           ) : active === "chat-network" ? (

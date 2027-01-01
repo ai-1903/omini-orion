@@ -511,18 +511,6 @@ pub async fn stop() {
 // JSON-RPC 2.0 client
 // ---------------------------------------------------------------------------
 
-/// Installs the ring crypto provider as the process default exactly once.
-///
-/// reqwest is compiled with `rustls-no-provider`; the client still has to be
-/// constructible even though all RPC traffic is plain HTTP over loopback.
-#[allow(deprecated)] // ring is our TLS backend; aws-lc-rs is deliberately not pulled in.
-fn ensure_crypto_provider() {
-    static ONCE: OnceLock<()> = OnceLock::new();
-    ONCE.get_or_init(|| {
-        let _ = rustls::crypto::ring::default_provider().install_default();
-    });
-}
-
 struct RpcClient {
     http: reqwest::Client,
     url: String,
@@ -531,7 +519,7 @@ struct RpcClient {
 
 impl RpcClient {
     fn new(port: u16, secret: &str) -> Result<Self> {
-        ensure_crypto_provider();
+        crate::ensure_crypto_provider();
         let http = reqwest::Client::builder()
             .no_proxy()
             .connect_timeout(Duration::from_secs(2))

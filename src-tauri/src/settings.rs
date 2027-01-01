@@ -8,23 +8,34 @@ use serde::{Deserialize, Serialize};
 use tauri::Manager;
 
 /// User preferences persisted in `app_config_dir()/settings.json`.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
 pub struct AppSettings {
-    #[serde(default)]
+    pub auto_check_update: bool,
+    pub update_channel: String,
     pub auto_start_silent: bool,
-    #[serde(default)]
     pub hide_dock_in_background: bool,
-    #[serde(default)]
     pub auto_start_omininet: bool,
-    #[serde(default)]
     pub auto_start_mcp: bool,
-    #[serde(default)]
     pub auto_start_chatnet: bool,
-    #[serde(default)]
     pub last_seen_version: String,
-    #[serde(default)]
     pub downloader: orion_core::downloader::DownloadSettings,
+}
+
+impl Default for AppSettings {
+    fn default() -> Self {
+        Self {
+            auto_check_update: true,
+            update_channel: "stable".into(),
+            auto_start_silent: false,
+            hide_dock_in_background: false,
+            auto_start_omininet: false,
+            auto_start_mcp: false,
+            auto_start_chatnet: false,
+            last_seen_version: String::new(),
+            downloader: Default::default(),
+        }
+    }
 }
 
 /// In-memory copy of `hide_dock_in_background`, read by window lifecycle handlers.

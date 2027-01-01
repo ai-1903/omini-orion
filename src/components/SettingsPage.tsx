@@ -1,15 +1,16 @@
+import UpdatePanel, { type UpdateProps } from "./UpdatePanel";
 import { useState } from "react";
 import {
   Badge, Button, Caption1, Card, Input, Link, Subtitle1, Switch, Tab, TabList,
   Text, Title3, makeStyles, tokens,
 } from "@fluentui/react-components";
-import { ArrowDownload20Regular, Info20Regular, Rocket20Regular, Search20Regular, Settings20Regular } from "@fluentui/react-icons";
+import { ArrowDownload20Regular, ArrowSyncRegular, Info20Regular, Rocket20Regular, Search20Regular, Settings20Regular } from "@fluentui/react-icons";
 import icon from "../assets/app-icon.png";
 import { packages } from "../assets/licenses.json";
 import { BRAND } from "../lib/brand";
 import DownloadPreferences from "./DownloadPreferences";
 import { call, isTauri } from "../lib/ipc";
-import { settingsSection, type AppSettings, type SettingsSection } from "../lib/settings";
+import { settingsSection, type SettingsSection } from "../lib/settings";
 import { PageEnter } from "./Motion";
 
 const generalOptions = [
@@ -29,7 +30,7 @@ const useStyles = makeStyles({
     "@media (max-width: 680px)": { gridTemplateColumns: "minmax(0, 1fr)" },
   },
   nav: {
-    "@media (max-width: 680px)": { flexDirection: "row" },
+    "@media (max-width: 680px)": { flexDirection: "row", flexWrap: "wrap" },
   },
   card: { padding: "clamp(14px, 3vw, 28px)", gap: "16px", overflowWrap: "anywhere" },
   row: {
@@ -93,18 +94,14 @@ function About({ version }: { version: string }) {
   );
 }
 
-interface Props {
+interface Props extends UpdateProps {
   section: SettingsSection;
   onSectionChange: (section: SettingsSection) => void;
-  version: string;
-  settings: AppSettings;
-  saving: boolean;
-  error: string;
-  save: (change: Partial<AppSettings>) => Promise<boolean>;
   onReplay: () => void;
 }
 
-export default function SettingsPage({ section, onSectionChange, version, settings, saving, error, save, onReplay }: Props) {
+export default function SettingsPage(props: Props) {
+  const { section, onSectionChange, version, settings, saving, error, save, onReplay } = props;
   const styles = useStyles();
   return (
     <div className={styles.layout}>
@@ -113,13 +110,14 @@ export default function SettingsPage({ section, onSectionChange, version, settin
         <Tab value="general" icon={<Settings20Regular />}>通用</Tab>
         <Tab value="startup" icon={<Rocket20Regular />}>启动项</Tab>
         <Tab value="downloader" icon={<ArrowDownload20Regular />}>下载助理</Tab>
+        <Tab value="update" icon={<ArrowSyncRegular />}>更新</Tab>
         <Tab value="about" icon={<Info20Regular />}>关于</Tab>
       </TabList>
       <PageEnter key={section}>
         <div>
           {section === "downloader" ? (
             <DownloadPreferences settings={settings.downloader} saving={saving} error={error} save={save} />
-          ) : section === "about" ? <About version={version} /> : (
+          ) : section === "update" ? <UpdatePanel {...props} /> : section === "about" ? <About version={version} /> : (
             <Card className={styles.card}>
               <Subtitle1>{section === "startup" ? "启动项" : "通用"}</Subtitle1>
               {(section === "startup" ? startupOptions : generalOptions).map(([key, title, description]) => (

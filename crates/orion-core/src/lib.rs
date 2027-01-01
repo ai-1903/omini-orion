@@ -17,5 +17,15 @@ pub mod qrcode;
 pub mod textconf;
 pub mod transfer;
 pub mod unzip;
+pub mod updater;
 
 pub use error::{OrionError, Result};
+
+/// Initialize TLS for reqwest clients built with rustls-no-provider.
+#[allow(deprecated)] // ring is our TLS backend; aws-lc-rs is deliberately not pulled in.
+fn ensure_crypto_provider() {
+    static ONCE: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+    ONCE.get_or_init(|| {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    });
+}

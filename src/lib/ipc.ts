@@ -15,3 +15,8 @@ export async function call<T>(cmd: string, args?: Record<string, unknown>): Prom
 export function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
+
+export async function openExternalUrl(url: string) {
+  if (isTauri()) await call("open_external_url", { url });
+  else window.open(url, "_blank", "noopener,noreferrer");
+}

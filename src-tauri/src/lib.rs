@@ -23,6 +23,7 @@ use orion_core::{
     OrionError, Result, checksum, downloader, mcp, pack, qrcode, textconf, transfer, unzip,
 };
 use settings::AppSettings;
+use orion_core::updater::{self, UpdateChannel, UpdateCheckResult};
 use serde::Serialize;
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
 #[cfg(any(target_os = "macos", target_os = "linux"))]
@@ -279,6 +280,21 @@ async fn settings_update(app: AppHandle, settings: AppSettings) -> Result<AppSet
     }
 
     Ok(settings)
+}
+
+#[tauri::command]
+fn app_commit() -> &'static str {
+    updater::CURRENT_COMMIT
+}
+
+#[tauri::command]
+async fn check_for_updates(channel: Option<String>) -> std::result::Result<UpdateCheckResult, String> {
+    let channel = match channel.as_deref().unwrap_or("stable") {
+        "stable" => UpdateChannel::Stable,
+        "prerelease" => UpdateChannel::Prerelease,
+        _ => return Err("更新通道无效".into()),
+    };
+    updater::check_for_updates(channel, &app_version(), updater::CURRENT_COMMIT).await
 }
 
 #[tauri::command]
@@ -851,6 +867,8 @@ pub fn run() {
             settings_get,
             settings_update,
             app_version,
+            app_commit,
+            check_for_updates,
             open_external_url,
             transfer_start,
             transfer_status,

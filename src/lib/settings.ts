@@ -1,15 +1,18 @@
 import { useEffect, useState } from "react";
 import { version as previewVersion } from "../../package.json";
 import { call, isTauri } from "./ipc";
+import type { UpdateChannel } from "./updater";
 import type { DownloadSettings } from "./downloader";
 
-export type SettingsSection = "general" | "startup" | "downloader" | "about";
+export type SettingsSection = "general" | "startup" | "downloader" | "update" | "about";
 
 export function settingsSection(value: unknown): SettingsSection {
-  return value === "startup" || value === "downloader" || value === "about" ? value : "general";
+  return value === "startup" || value === "downloader" || value === "update" || value === "about" ? value : "general";
 }
 
 export interface AppSettings {
+  autoCheckUpdate: boolean;
+  updateChannel: UpdateChannel;
   downloader: DownloadSettings;
   autoStartSilent: boolean;
   hideDockInBackground: boolean;
@@ -21,6 +24,8 @@ export interface AppSettings {
 
 const key = "orion.settings";
 const defaults: AppSettings = {
+  autoCheckUpdate: true,
+  updateChannel: "stable",
   downloader: {
     defaultDir: "", askDirEachTime: false, maxConcurrentDownloads: 5,
     maxConnectionPerServer: 16, split: 16, maxOverallDownloadLimit: "0",
@@ -36,18 +41,18 @@ const defaults: AppSettings = {
 };
 
 function normalize(settings: AppSettings): AppSettings {
-  return { ...defaults, ...settings, downloader: { ...defaults.downloader, ...settings.downloader } };
+  return { ...defaults, ...settings, updateChannel: settings.updateChannel === "prerelease" ? "prerelease" : "stable", downloader: { ...defaults.downloader, ...settings.downloader } };
 }
 
 async function load() {
   if (!isTauri()) {
     const settings: AppSettings = { ...defaults, ...JSON.parse(localStorage.getItem(key) ?? "{}") };
-    return { settings: normalize(settings), version: previewVersion };
+    return { settings: normalize(settings), version: previewVersion, commit: "UNKNOWN" };
   }
-  const [settings, version] = await Promise.all([
-    call<AppSettings>("settings_get"), call<string>("app_version"),
+  const [settings, version, commit] = await Promise.all([
+    call<AppSettings>("settings_get"), call<string>("app_version"), call<string>("app_commit"),
   ]);
-  return { settings: normalize(settings), version };
+  return { settings: normalize(settings), version, commit };
 }
 
 export function useSettings() {
