@@ -1,3 +1,4 @@
+import DeleteButton, { useDangerStyles } from "../../components/DeleteButton";
 import { useState } from "react";
 import {
   Button,
@@ -106,11 +107,11 @@ function ModelRow({ model: m, reload }: { model: Model; reload: () => void }) {
         >
           测试连通性
         </Button>
-        <Button
+        <DeleteButton message={`确定删除模型「${m.modelId}」吗？`}
           aria-label="删除模型"
           icon={<Delete20Regular />}
           disabled={busy}
-          onClick={() =>
+          onConfirm={() =>
             run(async () => {
               await api("/models/" + m.id, "DELETE");
               reload();
@@ -183,6 +184,7 @@ function ModelDrawer({ provider: p, close, reload }: Props & { provider: Provide
 }
 export default function ProvidersView({ providers, reload }: { providers: Provider[]; reload: () => void }) {
   const [drawer, set] = useState<{ kind: "provider" | "model"; id?: string }>();
+  const danger = useDangerStyles();
   const [deleting, remove] = useState<Provider>();
   const { busy, error, run } = useAction();
   const selected = providers.find((p) => p.id === drawer?.id);
@@ -217,8 +219,8 @@ export default function ProvidersView({ providers, reload }: { providers: Provid
               <Button onClick={() => set({ kind: "provider", id: p.id })}>编辑</Button>
               <Button onClick={() => set({ kind: "model", id: p.id })}>管理模型（{p.models.length}）</Button>
               <Button
-                className="oc-danger"
-                appearance="subtle"
+                className={danger.button}
+                appearance="primary"
                 icon={<Delete20Regular />}
                 onClick={() => remove(p)}
               >
@@ -247,7 +249,7 @@ export default function ProvidersView({ providers, reload }: { providers: Provid
                   取消
                 </Button>
                 <Button
-                  className="oc-delete"
+                  className={danger.button}
                   appearance="primary"
                   disabled={busy}
                   onClick={() =>

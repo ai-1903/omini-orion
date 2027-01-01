@@ -8,6 +8,7 @@ mod chat_web;
 pub mod chatnet;
 mod chatnet_console;
 pub mod checksum;
+pub mod compare;
 pub mod downloader;
 pub mod error;
 pub mod localsend;

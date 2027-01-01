@@ -8,12 +8,6 @@ import { Copy16Regular, Dismiss20Regular } from "@fluentui/react-icons";
 import { StaggerItem } from "../../components/Motion";
 
 export const useStyles = makeStyles({
-  dangerButton: {
-    color: tokens.colorNeutralForegroundOnBrand,
-    backgroundColor: tokens.colorStatusDangerBackground3,
-    ":hover": { backgroundColor: tokens.colorStatusDangerBackground3Hover },
-    ":active": { backgroundColor: tokens.colorStatusDangerBackground3Pressed },
-  },
   deleteBanner: {
     borderTop: `3px solid ${tokens.colorStatusDangerBorderActive}`,
     backgroundColor: tokens.colorStatusDangerBackground1,

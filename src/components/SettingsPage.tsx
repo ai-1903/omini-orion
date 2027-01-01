@@ -1,10 +1,10 @@
 import UpdatePanel, { type UpdateProps } from "./UpdatePanel";
 import { useState } from "react";
 import {
-  Badge, Button, Caption1, Card, Input, Link, Subtitle1, Switch, Tab, TabList,
+  Badge, Button, Dropdown, Field, Option, Caption1, Card, Input, Link, Subtitle1, Switch, Tab, TabList,
   Text, Title3, makeStyles, tokens,
 } from "@fluentui/react-components";
-import { ArrowDownload20Regular, ArrowSyncRegular, Info20Regular, Rocket20Regular, Search20Regular, Settings20Regular } from "@fluentui/react-icons";
+import { ColorRegular, Folder20Regular, ArrowDownload20Regular, ArrowSyncRegular, Info20Regular, Rocket20Regular, Search20Regular, Settings20Regular } from "@fluentui/react-icons";
 import icon from "../assets/app-icon.png";
 import { packages } from "../assets/licenses.json";
 import { BRAND } from "../lib/brand";
@@ -12,6 +12,12 @@ import DownloadPreferences from "./DownloadPreferences";
 import { call, isTauri } from "../lib/ipc";
 import { settingsSection, type SettingsSection } from "../lib/settings";
 import { PageEnter } from "./Motion";
+
+const fontLabels = {
+  builtin: "内置（Maple Mono CN）",
+  system: "系统默认等宽字体",
+  custom: "自定义",
+};
 
 const generalOptions = [
   ["autoStartSilent", "开机自启（静默启动）", "系统登录时自动在后台启动，不弹出主窗口"],
@@ -87,6 +93,7 @@ function About({ version }: { version: string }) {
             <Badge appearance="outline" color="informative">{p.license}</Badge>
           </div>
           <Text style={{ color: tokens.colorNeutralForeground2 }}>{p.description || "暂无说明"}</Text>
+          {p.notice && <details><summary>许可证全文</summary><div style={{ whiteSpace: "pre-wrap" }}>{p.notice}</div></details>}
           <Link href={p.url || BRAND.product.repoUrl} target="_blank" rel="noopener noreferrer">查看仓库</Link>
         </div>
       ))}
@@ -108,14 +115,54 @@ export default function SettingsPage(props: Props) {
       <TabList vertical className={styles.nav} selectedValue={section}
         onTabSelect={(_, d) => onSectionChange(settingsSection(d.value))}>
         <Tab value="general" icon={<Settings20Regular />}>通用</Tab>
+        <Tab value="appearance" icon={<ColorRegular />}>外观</Tab>
         <Tab value="startup" icon={<Rocket20Regular />}>启动项</Tab>
+        <Tab value="file" icon={<Folder20Regular />}>文件</Tab>
         <Tab value="downloader" icon={<ArrowDownload20Regular />}>下载助理</Tab>
         <Tab value="update" icon={<ArrowSyncRegular />}>更新</Tab>
         <Tab value="about" icon={<Info20Regular />}>关于</Tab>
       </TabList>
       <PageEnter key={section}>
         <div>
-          {section === "downloader" ? (
+          {section === "appearance" ? (
+            <Card className={styles.card}>
+              <Subtitle1>外观</Subtitle1>
+              <div className={styles.row}>
+                <div style={{ display: "grid", gap: 4 }}>
+                  <Text weight="semibold">代码块深色模式</Text>
+                  <Caption1>代码块和编辑器使用 {settings.codeBlockDarkMode ? "Xcode 深色" : "Xcode 浅色"} 配色</Caption1>
+                </div>
+                <Switch aria-label="代码块深色模式" checked={settings.codeBlockDarkMode}
+                  onChange={(_, d) => void save({ codeBlockDarkMode: d.checked })} />
+              </div>
+              <Field label="代码字体">
+                <Dropdown selectedOptions={[settings.codeFontMode]} value={fontLabels[settings.codeFontMode]}
+                  onOptionSelect={(_, { optionValue }) => {
+                    if (optionValue === "system" || optionValue === "custom" || optionValue === "builtin")
+                      void save({ codeFontMode: optionValue });
+                  }}>
+                  {Object.entries(fontLabels).map(([value, label]) => <Option key={value} value={value}>{label}</Option>)}
+                </Dropdown>
+              </Field>
+              {settings.codeFontMode === "custom" && (
+                <Input aria-label="自定义代码字体" placeholder="输入系统中已安装的字体名称，例如 JetBrains Mono"
+                  value={settings.codeFontCustom} onChange={(_, d) => void save({ codeFontCustom: d.value })} />
+              )}
+              {error && <Text role="alert" style={{ color: tokens.colorStatusDangerForeground1 }}>{error}</Text>}
+            </Card>
+          ) : section === "file" ? (
+            <Card className={styles.card}>
+              <Subtitle1>文件比较</Subtitle1>
+              <Field label="「新增」标记所在侧" validationMessage={error || undefined}>
+                <Dropdown disabled={saving} selectedOptions={[settings.fileCompareAddedSide]}
+                  value={settings.fileCompareAddedSide === "left" ? "左侧" : "右侧（默认）"}
+                  onOptionSelect={(_, d) => void save({ fileCompareAddedSide: d.optionValue === "left" ? "left" : "right" })}>
+                  <Option value="right">右侧（默认）</Option>
+                  <Option value="left">左侧</Option>
+                </Dropdown>
+              </Field>
+            </Card>
+          ) : section === "downloader" ? (
             <DownloadPreferences settings={settings.downloader} saving={saving} error={error} save={save} />
           ) : section === "update" ? <UpdatePanel {...props} /> : section === "about" ? <About version={version} /> : (
             <Card className={styles.card}>

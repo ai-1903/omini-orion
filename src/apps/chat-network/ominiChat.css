@@ -264,14 +264,7 @@
 }
 .oc-danger.oc-danger,
 .oc-danger.oc-danger:hover {
-  color: var(--colorPaletteRedForeground1);
-}
-button.oc-delete.oc-delete {
-  background: var(--colorPaletteRedBackground3);
-  color: #fff;
-}
-button.oc-delete.oc-delete:hover {
-  filter: brightness(0.9);
+  color: var(--colorStatusDangerForeground1);
 }
 .oc-conversation {
   display: flex;

@@ -1,3 +1,4 @@
+import DeleteButton, { DeleteDialog } from "../../components/DeleteButton";
 import { useEffect, useState } from "react";
 import {
   Badge, Button, Caption1, Card, Menu, MenuDivider, MenuItem, MenuList, MenuPopover,
@@ -60,8 +61,8 @@ function TaskRow({ task, busy, run }: { task: DownloadTask; busy: boolean; run: 
           {task.status === "paused" && (
             <Button size="small" disabled={busy} icon={<Play20Regular />} onClick={() => run(() => downloader.resume(task.gid))}>继续</Button>
           )}
-          <Button size="small" disabled={busy} appearance="subtle" icon={<Delete20Regular />}
-            onClick={() => run(() => downloader.remove(task.gid))}>移除</Button>
+          <DeleteButton size="small" disabled={busy} message={`确定移除下载任务「${task.name || task.gid}」吗？`} icon={<Delete20Regular />}
+            onConfirm={() => run(() => downloader.remove(task.gid))}>移除</DeleteButton>
         </div>
       </div>
       <div className={styles.row}>
@@ -141,6 +142,7 @@ export default function DownloadAssistantPanel({ settings, onSettings }: Props) 
   const disabled = busy || !status?.engineAvailable || offline;
   const openLink = () => setDialog("link");
 
+  const [clearing, setClearing] = useState(false);
   async function clearCompleted() {
     // aria2 purges failed and removed results too. Preserve those when present.
     if (status?.numStopped === completed.length && !tasks.some(t => t.status === "error" || t.status === "removed")) {
@@ -152,6 +154,9 @@ export default function DownloadAssistantPanel({ settings, onSettings }: Props) 
 
   return (
     <div className={styles.stack}>
+      {clearing && <DeleteDialog message={`确定清理全部 ${completed.length} 条已完成记录吗？`}
+        disabled={busy || !running || !completed.length} close={() => setClearing(false)}
+        onConfirm={() => run(clearCompleted)} />}
       <div className={styles.row}>
         <TabList className={styles.tabs} selectedValue={filter} onTabSelect={(_, d) => setFilter(String(d.value))}>
           {filters.map(key => (
@@ -178,7 +183,7 @@ export default function DownloadAssistantPanel({ settings, onSettings }: Props) 
                 <MenuDivider />
                 <MenuItem disabled={!running} onClick={() => run(downloader.pauseAll)}>全部暂停</MenuItem>
                 <MenuItem disabled={!running} onClick={() => run(downloader.resumeAll)}>全部继续</MenuItem>
-                <MenuItem disabled={!running || !completed.length} onClick={() => run(clearCompleted)}>清理已完成记录</MenuItem>
+                <MenuItem className={styles.danger} disabled={busy || !running || !completed.length} onClick={() => setClearing(true)}>清理已完成记录</MenuItem>
                 <MenuItem onClick={() => run(running ? downloader.stop : downloader.start)}>{running ? "停止引擎" : "启动引擎"}</MenuItem>
               </MenuList>
             </MenuPopover>

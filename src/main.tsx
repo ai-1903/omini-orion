@@ -1,11 +1,16 @@
+import "./styles/codeFont.css";
+import { initCodeAppearance } from "./lib/codeAppearance";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { FluentProvider, webLightTheme } from "@fluentui/react-components";
 import { isTauri } from "@tauri-apps/api/core";
 
+initCodeAppearance();
 const params = new URLSearchParams(window.location.search);
 const DiffWindowView = React.lazy(() => import("./apps/chat-network/DiffWindowView"));
 const OminiChatApp = React.lazy(() => import("./apps/chat-network/OminiChatApp"));
+const Editor = React.lazy(() => import("./apps/file-compare/OminiEditorWindow"));
+const LanShare = React.lazy(() => import("./apps/file-compare/LanShareLiveWindow"));
 const App = React.lazy(() => import("./App"));
 
 document.documentElement.lang = "zh-CN";
@@ -44,6 +49,8 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
           ? <DiffWindowView versionId={params.get("versionId") ?? ""} />
           : params.get("window") === "omini-chat" ? <OminiChatApp />
           : params.get("window") === "chatnet-console" ? <OminiChatApp initialView="console" />
+          : params.get("window") === "omini-editor" ? <Editor path={params.get("path") ?? ""} />
+          : params.get("window") === "lan-share-live" ? <LanShare sessionId={params.get("session") ?? ""} />
           : <App />}
       </React.Suspense>
     </FluentProvider>

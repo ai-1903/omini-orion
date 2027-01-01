@@ -1,3 +1,4 @@
+import DeleteButton from "./DeleteButton";
 import { useEffect, useId, useRef, useState, type DragEvent } from "react";
 import {
   Badge,
@@ -293,6 +294,7 @@ export default function DropZone({
   }
 
   function handleDragOver(e: DragEvent<HTMLDivElement>) {
+    if (!e.dataTransfer?.types?.includes("Files")) return;
     e.preventDefault();
     e.stopPropagation();
     if (!dragOver) setDragOver(true);
@@ -359,9 +361,7 @@ export default function DropZone({
             {showManual ? "收起输入框" : "输入路径"}
           </Button>
           {multiple && paths.length > 0 && (
-            <Button appearance="subtle" size="small" onClick={() => onChange([])}>
-              全部清除
-            </Button>
+            <DeleteButton size="small" message="确定清除全部已选路径吗？" onConfirm={() => onChange([])}>全部清除</DeleteButton>
           )}
         </div>
       </div>
@@ -465,12 +465,11 @@ export default function DropZone({
                     {p}
                   </span>
                 </div>
-                <Button
-                  appearance="subtle"
+                <DeleteButton message={`确定移除路径「${p}」吗？`}
                   size="small"
                   icon={<Dismiss16Regular />}
                   aria-label={`移除 ${p}`}
-                  onClick={() => removePath(p)}
+                  onConfirm={() => removePath(p)}
                 />
               </div>
             </StaggerItem>

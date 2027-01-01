@@ -18,6 +18,10 @@ pub struct AppSettings {
     pub auto_start_omininet: bool,
     pub auto_start_mcp: bool,
     pub auto_start_chatnet: bool,
+    pub code_block_dark_mode: bool,
+    pub code_font_mode: String,
+    pub code_font_custom: String,
+    pub file_compare_added_side: String,
     pub last_seen_version: String,
     pub downloader: orion_core::downloader::DownloadSettings,
 }
@@ -32,6 +36,10 @@ impl Default for AppSettings {
             auto_start_omininet: false,
             auto_start_mcp: false,
             auto_start_chatnet: false,
+            code_block_dark_mode: false,
+            code_font_mode: "builtin".into(),
+            code_font_custom: String::new(),
+            file_compare_added_side: "right".into(),
             last_seen_version: String::new(),
             downloader: Default::default(),
         }

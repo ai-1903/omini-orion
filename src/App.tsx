@@ -28,6 +28,7 @@ import { call, isTauri } from "./lib/ipc";
 const ChatNetworkPanel = lazy(() => import("./apps/chat-network/ChatNetworkPanel"));
 const DownloadAssistantPanel = lazy(() => import("./apps/download-assistant/DownloadAssistantPanel"));
 const FileTransferPanel = lazy(() => import("./apps/file-transfer/FileTransferPanel"));
+const FileComparePanel = lazy(() => import("./apps/file-compare/FileComparePanel"));
 const QuickPackPanel = lazy(() => import("./apps/quick-pack/QuickPackPanel"));
 const BatchUnzipPanel = lazy(() => import("./apps/batch-unzip/BatchUnzipPanel"));
 const FileChecksumPanel = lazy(() => import("./apps/file-checksum/FileChecksumPanel"));
@@ -275,6 +276,8 @@ export default function App() {
                 <Card appearance="outline" className={styles.panelCard} style={app.id === "qrcode" ? { overflow: "visible" } : undefined}>
                   {app.id === "download-assistant" ? (
                     <DownloadAssistantPanel settings={data.settings.downloader} onSettings={() => openSettings("downloader")} />
+                  ) : app.id === "file-compare" ? (
+                    <FileComparePanel addedSide={data.settings.fileCompareAddedSide} />
                   ) : app.id === "file-transfer" ? (
                     <FileTransferPanel service={service} onUrl={setActiveTransferUrl} />
                   ) : (

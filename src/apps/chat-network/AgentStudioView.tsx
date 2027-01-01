@@ -1,3 +1,4 @@
+import DeleteButton from "../../components/DeleteButton";
 import { useRef, useState } from "react";
 import {
   Badge,
@@ -14,7 +15,6 @@ import {
   Text,
   Textarea,
   Title3,
-  tokens,
 } from "@fluentui/react-components";
 import { Add20Regular, Delete20Regular, ArrowUpload20Regular } from "@fluentui/react-icons";
 import type { ChatAgent } from "../../lib/chatNet";
@@ -113,13 +113,11 @@ function validJson(value: string) {
 }
 function remove(label: string, click: () => void) {
   return (
-    <Button
+    <DeleteButton message={`确定删除此${label}吗？`}
       aria-label={"删除" + label}
       title={"删除" + label}
       icon={<Delete20Regular />}
-      appearance="subtle"
-      style={{ color: tokens.colorStatusDangerForeground1 }}
-      onClick={click}
+      onConfirm={click}
     />
   );
 }

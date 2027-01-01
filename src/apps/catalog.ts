@@ -9,7 +9,7 @@ export const MENU_CATEGORIES: MenuCategoryDef[] = [
   {
     id: "file",
     label: "文件",
-    description: "打包、解压和校验本地文件",
+    description: "打包、解压、对比和校验本地文件",
   },
   {
     id: "edit",
@@ -55,6 +55,15 @@ export const APPS: AppDef[] = [
     category: "file",
     icon: "unzip",
     tag: "批处理",
+  },
+  {
+    id: "file-compare",
+    name: "文件对比",
+    subtitle: "双栏对比目录与快速同步",
+    description: "双栏目录对比、校验、单文件迁移、快速同步与局域网打包共享",
+    category: "file",
+    icon: "compare",
+    tag: "同步",
   },
   {
     id: "file-checksum",

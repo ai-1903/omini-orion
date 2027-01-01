@@ -1,3 +1,4 @@
+import DeleteButton from "../../components/DeleteButton";
 import { Activity, useEffect, useState } from "react";
 import {
   Badge,
@@ -68,7 +69,7 @@ function CreateAgent({ created }: { created: (id: string) => void }) {
               image={avatarImage ? { src: asset(avatarImage) } : undefined}
             />
             {avatarImage ? (
-              <Button onClick={() => setImage("")}>移除图片</Button>
+              <DeleteButton message="确定移除图片吗？" onConfirm={() => setImage("")}>移除图片</DeleteButton>
             ) : (
               <Field label="文字或表情头像">
                 <Input placeholder="例如 🤖" value={avatarText} onChange={(_, d) => setText(d.value)} />

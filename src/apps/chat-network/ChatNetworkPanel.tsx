@@ -1,3 +1,4 @@
+import DeleteButton from "../../components/DeleteButton";
 import { type Ref, useEffect, useState } from "react";
 import {
   Avatar, Badge, Button, Caption1, Card, Tab, TabList, Text, Title2, makeStyles, tokens,
@@ -181,8 +182,8 @@ export default function ChatNetworkPanel({ onBack, ref }: { onBack?: () => void;
                   </div>
                   <Caption1 className={s.muted}>设备 ID <span className={s.mono}>{d.deviceId}</span> · IP 地址 {d.ip} · MAC 地址 {d.mac}</Caption1>
                 </div>
-                <Button size="small" disabled={busy} className={s.dangerIcon}
-                  onClick={() => run(() => net.chatnetRemoveDevice(d.deviceId))}>移除</Button>
+                <DeleteButton size="small" disabled={busy} message={`确定移除设备「${d.name}」吗？`}
+                  onConfirm={() => run(() => net.chatnetRemoveDevice(d.deviceId))}>移除</DeleteButton>
               </Row>;
             })}
           </>}

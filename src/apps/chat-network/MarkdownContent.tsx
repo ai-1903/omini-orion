@@ -26,8 +26,8 @@ function CodeBlock({ language, code }: { language: string; code: string }) {
           {label}
         </Button>
       </div>
-      <pre>
-        <code>{code}</code>
+      <pre style={{ background: "var(--code-bg)", color: "var(--code-text)" }}>
+        <code style={{ fontFamily: "var(--code-font)", fontWeight: 500, color: "inherit" }}>{code}</code>
       </pre>
     </div>
   );

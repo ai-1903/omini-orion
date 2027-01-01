@@ -1,3 +1,4 @@
+import DeleteButton from "./DeleteButton";
 import { useState } from "react";
 import { Button, Card, Text } from "@fluentui/react-components";
 import { Warning24Filled } from "@fluentui/react-icons";
@@ -38,7 +39,7 @@ function Authorization({request,count}:{request:PendingDeleteAuth; count:number}
     {error && <Text className={s.dangerIcon}>{error}</Text>}
     <div className={s.row} style={{justifyContent:"flex-end"}}>
       <Button disabled={busy} appearance="secondary" onClick={() => respond(false)}>拒绝</Button>
-      <Button disabled={busy} appearance="primary" className={s.dangerButton} onClick={() => respond(true)}>批准删除</Button>
+      <DeleteButton disabled={busy} message={`确定批准删除「${request.agentName}」中的所列内容吗？`} onConfirm={() => respond(true)}>批准删除</DeleteButton>
     </div>
   </Card>;
 }

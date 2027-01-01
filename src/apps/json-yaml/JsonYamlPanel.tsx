@@ -1,94 +1,166 @@
-import { useState } from "react";
+import CodeEditor from "../../components/CodeEditor";
+import { useEffect, useRef, useState } from "react";
+import { Button, Tab, TabList, Text, tokens } from "@fluentui/react-components";
 import {
-  Button,
-  Field,
-  Select,
-  Text,
-  Textarea,
-  tokens,
-} from "@fluentui/react-components";
-import {
-  ArrowSync24Regular,
-  Checkmark24Regular,
-  DocumentArrowDown24Regular,
-  Save24Regular,
+  AddRegular,
+  CheckmarkRegular,
+  CopyRegular,
+  DocumentArrowDownRegular,
+  SaveRegular,
 } from "@fluentui/react-icons";
 import DropZone from "../../components/DropZone";
-import { RevealPresence } from "../../components/Motion";
-import { call, errorText } from "../../lib/ipc";
+import { call, errorText, isTauri } from "../../lib/ipc";
+import TreeEditor from "./TreeEditor";
+import { append, container, createNode, parseTree, serialize, type TreeNode } from "./tree";
 
-type Fmt = "json" | "yaml";
+type Format = "json" | "yaml";
+type Mode = Format | "visual";
+const modes = { visual: "可视化编辑", json: "JSON 源码", yaml: "YAML 源码" };
+const row = { display: "flex", gap: 8, flexWrap: "wrap" } as const;
+const fileFormat = (name: string): Format => (/\.ya?ml$/i.test(name) ? "yaml" : "json");
+const convert = (content: string, from: Format, to: Format) =>
+  call<string>("textconf_convert", { content, from, to });
 
 export default function JsonYamlPanel() {
-  const [fmt, setFmt] = useState<Fmt>("json");
-  const [text, setText] = useState("");
+  const [mode, setMode] = useState<Mode>("visual");
+  const [root, setRoot] = useState(() => createNode("object"));
+  const [collapsed, setCollapsed] = useState(new Set<number>());
+  const [json, setJson] = useState("{}");
+  const [yaml, setYaml] = useState<string>();
   const [paths, setPaths] = useState<string[]>([]);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
+  const [invalid, setInvalid] = useState("");
+  const [busy, setBusy] = useState(false);
+  const revision = useRef(0);
+  const path = paths[0]?.trim() ?? "";
+  const visual = mode === "visual";
+  const format = mode === "yaml" ? "yaml" : "json";
+  const content = format === "yaml" ? (yaml ?? "") : json;
+  const blocked = busy || !!invalid;
 
-  const path = paths[0] ?? "";
+  // Cache the other source after typing pauses. Never replace hand-written YAML.
+  useEffect(() => {
+    if (!isTauri() || yaml !== undefined || blocked || mode === "yaml") return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void convert(json, "json", "yaml")
+        .then((text) => {
+          if (active) setYaml(text);
+        })
+        .catch(() => {
+          // Explicit YAML actions retry and report conversion errors.
+        });
+    }, 250);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [json, yaml, blocked, mode]);
 
   function reset() {
     setErr("");
     setMsg("");
+    return ++revision.current;
   }
 
-  async function run(fn: () => Promise<void>) {
-    reset();
+  // Keep incomplete source intact and ignore conversions superseded by later edits.
+  async function source(text: string, fmt: Format) {
+    const version = reset();
+    setMode(fmt);
+    setYaml(fmt === "yaml" ? text : undefined);
+    if (fmt === "json") setJson(text);
+    setInvalid("");
+    setBusy(fmt === "yaml");
     try {
-      await fn();
-    } catch (e) {
-      setErr(errorText(e));
+      const raw = fmt === "json" ? text : await convert(text, "yaml", "json");
+      if (version !== revision.current) return;
+      const tree = parseTree(raw);
+      setJson(raw);
+      setRoot(tree);
+      setCollapsed(new Set());
+    } catch (error) {
+      if (version === revision.current) setInvalid("无法同步到可视化编辑器。" + errorText(error));
+    } finally {
+      if (version === revision.current) setBusy(false);
     }
   }
 
-  const doFormat = () =>
-    run(async () => setText(await call<string>("textconf_format", { format: fmt, content: text })));
-
-  const doValidate = () =>
-    run(async () => {
-      const f = await call<string>("textconf_validate", { format: fmt, content: text });
-      setMsg(`${f.toUpperCase()} 校验通过`);
-    });
-
-  const doConvert = () =>
-    run(async () => {
-      const other: Fmt = fmt === "json" ? "yaml" : "json";
-      setText(await call<string>("textconf_convert", { from: fmt, to: other, content: text }));
-      setFmt(other);
-      setMsg(`已转换为 ${other.toUpperCase()}`);
-    });
-
-  const doOpen = () =>
-    run(async () => {
-      const content = await call<string>("read_text_file", { path: path.trim() });
-      setText(content);
-      setFmt(/\.ya?ml$/i.test(path.trim()) ? "yaml" : "json");
-      setMsg("文件已加载");
-    });
-
-  const doSave = () =>
-    run(async () => {
-      await call("write_text_file", { path: path.trim(), content: text });
-      setMsg("文件已保存");
-    });
-
-  async function handleBrowserFiles(files: File[]) {
-    const file = files[0];
-    if (!file) return;
+  function edit(tree: TreeNode) {
     reset();
+    setBusy(false);
+    setRoot(tree);
+    setYaml(undefined);
     try {
-      const content = await file.text();
-      setText(content);
-      setFmt(/\.ya?ml$/i.test(file.name) ? "yaml" : "json");
-      setMsg(`已加载 ${file.name}`);
-    } catch (e) {
-      setErr(errorText(e));
+      setJson(serialize(tree));
+      setInvalid("");
+    } catch (error) {
+      setInvalid(errorText(error));
     }
+  }
+
+  async function run(action: (current: () => boolean) => Promise<void>) {
+    const version = reset();
+    const current = () => version === revision.current;
+    setBusy(true);
+    try {
+      await action(current);
+    } catch (error) {
+      if (current()) setErr(errorText(error));
+    } finally {
+      if (current()) setBusy(false);
+    }
+  }
+
+  async function output(fmt: Format) {
+    if (fmt === "json") return json;
+    return yaml ?? convert(json, "json", "yaml");
+  }
+
+  function switchMode(next: Mode) {
+    if (next === mode || blocked) return;
+    if (next !== "yaml" || yaml !== undefined) {
+      reset();
+      setMode(next);
+      return;
+    }
+    void run(async (current) => {
+      const text = await output("yaml");
+      if (current()) {
+        setYaml(text);
+        setMode(next);
+      }
+    });
+  }
+
+  function copy(fmt: Format) {
+    void run(async (current) => {
+      const text = await output(fmt);
+      if (!current()) return;
+      await navigator.clipboard.writeText(text);
+      if (current()) setMsg("已复制 " + fmt.toUpperCase());
+    });
+  }
+
+  function open(name: string, read: () => Promise<string>) {
+    return run(async (current) => {
+      const text = await read();
+      if (current()) await source(text, fileFormat(name));
+    });
+  }
+
+  function collapseAll() {
+    const ids = new Set<number>();
+    function visit(node: TreeNode) {
+      if (container(node)) ids.add(node.id);
+      node.children.forEach(visit);
+    }
+    visit(root);
+    setCollapsed(ids);
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <DropZone
         label="JSON / YAML 文件"
         hint="支持 .json、.yaml 和 .yml 文件"
@@ -96,74 +168,125 @@ export default function JsonYamlPanel() {
         accept=".json,.yaml,.yml"
         paths={paths}
         onChange={setPaths}
-        onBrowserFiles={handleBrowserFiles}
+        onBrowserFiles={async (files) => {
+          const file = files[0];
+          if (file) await open(file.name, () => file.text());
+        }}
         manualPlaceholder="输入配置文件路径"
       />
-
-      <div style={{ display: "flex", gap: 12, alignItems: "flex-end", flexWrap: "wrap" }}>
-        <Field label="文件格式" style={{ minWidth: 160 }}>
-          <Select value={fmt} onChange={(_, d) => setFmt(d.value as Fmt)}>
-            <option value="json">JSON</option>
-            <option value="yaml">YAML</option>
-          </Select>
-        </Field>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <Button
-            icon={<DocumentArrowDown24Regular />}
-            onClick={doOpen}
-            disabled={!path.trim()}
-          >
-            从路径打开
-          </Button>
-          <Button icon={<Save24Regular />} onClick={doSave} disabled={!path.trim()}>
-            保存到指定路径
-          </Button>
-        </div>
-      </div>
-
-      <Textarea
-        rows={16}
-        resize="vertical"
-        spellCheck={false}
-        value={text}
-        onChange={(_, d) => setText(d.value)}
-        placeholder={fmt === "json" ? '{\n  "名称": "ORION"\n}' : "名称: ORION"}
-        style={{ fontFamily: tokens.fontFamilyMonospace, fontSize: 13 }}
-      />
-
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+      <div style={row}>
         <Button
-          appearance="primary"
-          icon={<ArrowSync24Regular />}
-          onClick={doFormat}
-          disabled={!text.trim()}
+          icon={<DocumentArrowDownRegular />}
+          disabled={!path || busy}
+          onClick={() => open(path, () => call<string>("read_text_file", { path }))}
+        >
+          从路径打开
+        </Button>
+        <Button
+          icon={<SaveRegular />}
+          disabled={!path || busy || (visual && !!invalid)}
+          onClick={() =>
+            run(async (current) => {
+              const text = visual ? await output(fileFormat(path)) : content;
+              if (!current()) return;
+              await call("write_text_file", { path, content: text });
+              if (current()) setMsg("文件已保存");
+            })
+          }
+        >
+          保存到指定路径
+        </Button>
+      </div>
+      <TabList selectedValue={mode} onTabSelect={(_, d) => switchMode(d.value as Mode)}>
+        {Object.entries(modes).map(([value, label]) => (
+          <Tab key={value} value={value} disabled={blocked && mode !== value}>
+            {label}
+          </Tab>
+        ))}
+      </TabList>
+      <div style={row}>
+        {visual && (
+          <>
+            <Button
+              appearance="primary"
+              icon={<AddRegular />}
+              disabled={!container(root)}
+              onClick={() => {
+                setCollapsed(new Set([...collapsed].filter((id) => id !== root.id)));
+                edit(append(root));
+              }}
+            >
+              添加根节点
+            </Button>
+            <Button onClick={() => setCollapsed(new Set())}>展开全部</Button>
+            <Button onClick={collapseAll}>折叠全部</Button>
+          </>
+        )}
+        <Button
+          disabled={busy || (visual && !!invalid)}
+          onClick={() =>
+            run(async (current) => {
+              if (format === "json") {
+                const pretty = serialize(parseTree(json));
+                setJson(pretty);
+                setMsg("JSON 已格式化");
+              } else {
+                const pretty = await call<string>("textconf_format", { format, content });
+                if (current()) await source(pretty, format);
+              }
+            })
+          }
         >
           格式化
         </Button>
+        <Button icon={<CopyRegular />} disabled={blocked} onClick={() => copy("json")}>
+          复制 JSON
+        </Button>
+        <Button icon={<CopyRegular />} disabled={blocked} onClick={() => copy("yaml")}>
+          复制 YAML
+        </Button>
         <Button
-          icon={<Checkmark24Regular />}
-          onClick={doValidate}
-          disabled={!text.trim()}
+          icon={<CheckmarkRegular />}
+          disabled={busy || (visual && !!invalid)}
+          onClick={() =>
+            run(async (current) => {
+              if (isTauri() || format === "yaml") await call("textconf_validate", { format, content });
+              if (format === "json") parseTree(content);
+              if (current()) setMsg(format.toUpperCase() + " 校验通过");
+            })
+          }
         >
           校验
         </Button>
-        <Button
-          icon={<ArrowSync24Regular />}
-          onClick={doConvert}
-          disabled={!text.trim()}
-        >
-          转换为 {fmt === "json" ? "YAML" : "JSON"}
-        </Button>
       </div>
-
-      <RevealPresence visible={Boolean(msg)} unmountOnExit>
-        <Text style={{ color: tokens.colorStatusSuccessForeground1 }}>{msg}</Text>
-      </RevealPresence>
-      <RevealPresence visible={Boolean(err)} unmountOnExit>
-        <Text role="alert" style={{ color: tokens.colorStatusDangerForeground1 }}>
-          {err}
+      {msg && (
+        <Text role="status" style={{ color: tokens.colorStatusSuccessForeground1 }}>
+          {msg}
         </Text>
-      </RevealPresence>
+      )}
+      {(invalid || err) && (
+        <Text role="alert" style={{ color: tokens.colorStatusDangerForeground1 }}>
+          {invalid || err}
+        </Text>
+      )}
+      {visual ? (
+        <TreeEditor
+          node={root}
+          change={edit}
+          collapsed={collapsed}
+          toggle={(id) => {
+            const next = new Set(collapsed);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            setCollapsed(next);
+          }}
+        />
+      ) : (
+        <div style={{ height: 420, minHeight: 160, resize: "vertical", overflow: "hidden" }}>
+          <CodeEditor key={format} label={modes[mode]} language={format.toUpperCase()}
+            value={content} onChange={text => void source(text, format)} />
+        </div>
+      )}
     </div>
   );
 }

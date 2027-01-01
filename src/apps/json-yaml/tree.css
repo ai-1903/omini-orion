@@ -1,0 +1,12 @@
+[data-tree-root] [data-insert="inside"] {
+  outline: 2px solid var(--colorBrandStroke1);
+}
+[data-tree-row][data-insert="before"] {
+  box-shadow: 0 -2px var(--colorBrandStroke1);
+}
+[data-tree-row][data-insert="after"] {
+  box-shadow: 0 2px var(--colorBrandStroke1);
+}
+[data-tree-root] [data-dragging] {
+  cursor: grabbing !important;
+}

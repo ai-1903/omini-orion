@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import {
   ArrowDownload24Regular,
   ArrowUpload24Regular,
+  DocumentCopyRegular,
   Archive24Regular,
   FolderZip24Regular,
   ShieldCheckmark24Regular,
@@ -16,6 +17,7 @@ const ICONS: Record<IconName, ReactElement> = {
   chat: <ChatMultiple24Regular />,
   download: <ArrowDownload24Regular />,
   transfer: <ArrowUpload24Regular />,
+  compare: <DocumentCopyRegular />,
   pack: <Archive24Regular />,
   unzip: <FolderZip24Regular />,
   checksum: <ShieldCheckmark24Regular />,

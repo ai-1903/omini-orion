@@ -1,0 +1,70 @@
+.omini-source {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  height: 100%;
+  overflow: hidden;
+  grid-template-rows: 100%;
+  background: var(--code-bg);
+  color: var(--code-text);
+}
+.omini-source > div {
+  position: relative;
+  overflow: hidden;
+}
+.omini-source pre,
+.omini-source textarea,
+.omini-source code {
+  font: 500 14px/22px var(--code-font);
+  font-variant-ligatures: none;
+  white-space: pre;
+  tab-size: 4;
+  letter-spacing: normal;
+}
+.omini-source pre,
+.omini-source textarea {
+  margin: 0;
+  padding: 12px 16px;
+  border: 0;
+  box-sizing: border-box;
+}
+.omini-source > pre {
+  text-align: right;
+  color: var(--code-comment);
+  pointer-events: none;
+}
+.omini-source > div > pre {
+  position: absolute;
+  pointer-events: none;
+}
+.omini-source .fui-Textarea,
+.omini-source .fui-Textarea:hover,
+.omini-source .fui-Textarea:focus-within {
+  position: absolute;
+  inset: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  outline: none;
+}
+.omini-source .fui-Textarea:after {
+  display: none;
+}
+.omini-source .fui-Textarea textarea {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--code-text);
+  overflow: auto;
+  padding: 12px 16px;
+}
+.omini-source textarea::selection {
+  background: rgba(0, 120, 212, 0.22);
+  color: transparent;
+}
+.omini-source .fui-Textarea,
+.omini-source .fui-Textarea textarea {
+  max-height: none;
+  min-height: 0;
+  height: 100%;
+}

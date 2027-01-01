@@ -1,16 +1,21 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { version as previewVersion } from "../../package.json";
 import { call, isTauri } from "./ipc";
+import { publishCodeAppearance } from "./codeAppearance";
 import type { UpdateChannel } from "./updater";
 import type { DownloadSettings } from "./downloader";
 
-export type SettingsSection = "general" | "startup" | "downloader" | "update" | "about";
+export type SettingsSection = "general" | "appearance" | "file" | "startup" | "downloader" | "update" | "about";
 
 export function settingsSection(value: unknown): SettingsSection {
-  return value === "startup" || value === "downloader" || value === "update" || value === "about" ? value : "general";
+  return value === "appearance" || value === "file" || value === "startup" || value === "downloader" || value === "update" || value === "about" ? value : "general";
 }
 
 export interface AppSettings {
+  codeBlockDarkMode: boolean;
+  codeFontMode: "builtin" | "system" | "custom";
+  codeFontCustom: string;
+  fileCompareAddedSide: "right" | "left";
   autoCheckUpdate: boolean;
   updateChannel: UpdateChannel;
   downloader: DownloadSettings;
@@ -24,6 +29,10 @@ export interface AppSettings {
 
 const key = "orion.settings";
 const defaults: AppSettings = {
+  codeBlockDarkMode: false,
+  codeFontMode: "builtin",
+  codeFontCustom: "",
+  fileCompareAddedSide: "right",
   autoCheckUpdate: true,
   updateChannel: "stable",
   downloader: {
@@ -41,7 +50,8 @@ const defaults: AppSettings = {
 };
 
 function normalize(settings: AppSettings): AppSettings {
-  return { ...defaults, ...settings, updateChannel: settings.updateChannel === "prerelease" ? "prerelease" : "stable", downloader: { ...defaults.downloader, ...settings.downloader } };
+  return { ...defaults, ...settings, fileCompareAddedSide: settings.fileCompareAddedSide === "left" ? "left" : "right",
+    updateChannel: settings.updateChannel === "prerelease" ? "prerelease" : "stable", downloader: { ...defaults.downloader, ...settings.downloader } };
 }
 
 async function load() {
@@ -72,21 +82,34 @@ export function useSettings() {
     return () => { active = false; };
   }, [attempt]);
 
+  // Serialize writes so fast typing cannot lose edits or reorder disk updates.
+  const pending = useRef(Promise.resolve());
+  const latest = useRef<AppSettings | undefined>(undefined);
   async function save(change: Partial<AppSettings>) {
-    if (!data || saving) return false;
+    if (!data) return false;
+    const settings = normalize({ ...(latest.current ?? data.settings), ...change });
+    latest.current = settings;
+    if (change.codeFontCustom !== undefined) setData({ ...data, settings });
     setSaving(true);
     setError("");
-    try {
-      let settings = { ...data.settings, ...change };
-      if (isTauri()) settings = await call<AppSettings>("settings_update", { settings });
+    const write = pending.current.then(async () => {
+      if (isTauri()) await call<AppSettings>("settings_update", { settings });
       else localStorage.setItem(key, JSON.stringify(settings));
-      setData({ ...data, settings: normalize(settings) });
+      publishCodeAppearance(settings);
+    });
+    pending.current = write.catch(() => {});
+    try {
+      await write;
+      if (latest.current === settings) setData({ ...data, settings });
       return true;
     } catch {
-      setError("设置未能保存，请重试。");
+      if (latest.current === settings) setError("设置未能保存，请重试。");
       return false;
     } finally {
-      setSaving(false);
+      if (latest.current === settings) {
+        latest.current = undefined;
+        setSaving(false);
+      }
     }
   }
 

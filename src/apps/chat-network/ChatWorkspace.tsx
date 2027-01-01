@@ -1,3 +1,4 @@
+import DeleteButton, { useDangerStyles } from "../../components/DeleteButton";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import {
   Avatar,
@@ -19,8 +20,6 @@ import {
   MenuList,
   MenuItem,
   Spinner,
-  Tag,
-  TagGroup,
   Text,
   Textarea,
   Title3,
@@ -329,6 +328,7 @@ export default function ChatWorkspace({
     action: "重命名" | "移动到" | "删除";
   }>();
   const [value, setValue] = useState("");
+  const danger = useDangerStyles();
   const others = agents.filter((a) => a.uuid !== agent.uuid);
   // Hide a removed row immediately, even while the refreshed list is in flight.
   const [removed, setRemoved] = useState<Conversation>();
@@ -512,7 +512,7 @@ export default function ChatWorkspace({
                   </Button>
                   <Button
                     appearance="primary"
-                    className={pending.action === "删除" ? "oc-delete" : undefined}
+                    className={pending.action === "删除" ? danger.button : undefined}
                     disabled={busy || (pending.action !== "删除" && !value.trim())}
                     onClick={() => mutate(pending.conversation, pending.action)}
                   >
@@ -556,19 +556,13 @@ export default function ChatWorkspace({
         <div className="oc-column oc-compose">
           {!pending && <ErrorBar error={error} />}
           <div className="oc-row">
-            <TagGroup onDismiss={(_, d) => attach((prev) => prev.filter((f) => f.id !== d.value))}>
-              {attachments.map((a) => (
-                <Tag
-                  key={a.id}
-                  disabled={busy}
-                  dismissible
-                  dismissIcon={{ "aria-label": "移除附件" }}
-                  value={a.id}
-                >
-                  {a.name}
-                </Tag>
-              ))}
-            </TagGroup>
+            {attachments.map((a) => (
+              <DeleteButton key={a.id} disabled={busy} size="small" icon={<Delete20Regular />}
+                aria-label={`移除附件 ${a.name}`} message={`确定移除附件「${a.name}」吗？`}
+                onConfirm={() => attach(prev => prev.filter(f => f.id !== a.id))}>
+                {a.name}
+              </DeleteButton>
+            ))}
             {busy && <Spinner size="tiny" label="处理中" />}
           </div>
           <div className="oc-row">

@@ -21,7 +21,7 @@ use crate::downloader::DownloadSettings;
 use crate::qrcode::QrOptions;
 use crate::unzip::FilenameSliceRule;
 use crate::{
-    OrionError, Result, chatnet, checksum, downloader, localsend, pack, qrcode, textconf, transfer,
+    OrionError, Result, chatnet, checksum, compare, downloader, localsend, pack, qrcode, textconf, transfer,
     unzip,
 };
 
@@ -360,6 +360,56 @@ fn tool_catalog() -> Vec<Value> {
             }
         }),
         json!({
+            "name": "file_compare_dirs",
+            "description": "Compare file sizes and modification times recursively.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "leftDir": { "type": "string" },
+                    "rightDir": { "type": "string" },
+                    "addedSide": { "type": "string", "enum": ["left", "right"], "default": "right" }
+                },
+                "required": ["leftDir", "rightDir"]
+            }
+        }),
+        json!({
+            "name": "file_compare_checksum",
+            "description": "Compute MD5 and SHA-256 for one or both files and compare them.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "leftPath": { "type": "string" },
+                    "rightPath": { "type": "string" }
+                },
+                "anyOf": [{"required": ["leftPath"]}, {"required": ["rightPath"]}]
+            }
+        }),
+        json!({
+            "name": "file_compare_migrate",
+            "description": "Copy a file to a relative destination, replacing any existing file.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "srcPath": { "type": "string" },
+                    "dstDir": { "type": "string" },
+                    "relPath": { "type": "string" }
+                },
+                "required": ["srcPath", "dstDir", "relPath"]
+            }
+        }),
+        json!({
+            "name": "file_compare_sync",
+            "description": "Copy missing or metadata-different files, overwriting even newer targets. Keep destination-only files.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "srcDir": { "type": "string" },
+                    "dstDir": { "type": "string" }
+                },
+                "required": ["srcDir", "dstDir"]
+            }
+        }),
+        json!({
             "name": "file_checksum",
             "description": "Compute the MD5 and SHA-256 checksums of a file.",
             "inputSchema": {
@@ -673,6 +723,44 @@ async fn call_tool(name: &str, args: Value) -> std::result::Result<String, Strin
             let scan = run_blocking(move || unzip::scan_dir(&PathBuf::from(dir))).await?;
             to_json(&scan)
         }
+        "file_compare_dirs" => {
+            let left_dir = arg_str(&args, "leftDir")?;
+            let right_dir = arg_str(&args, "rightDir")?;
+            let added_side = arg_opt_str(&args, "addedSide").unwrap_or_else(|| "right".into());
+            let result = run_blocking(move || {
+                compare::compare_directories(left_dir.as_ref(), right_dir.as_ref(), &added_side)
+            })
+            .await?;
+            to_json(&result)
+        }
+        "file_compare_checksum" => {
+            let left_path = arg_opt_str(&args, "leftPath").map(PathBuf::from);
+            let right_path = arg_opt_str(&args, "rightPath").map(PathBuf::from);
+            let result = run_blocking(move || {
+                compare::compare_file_checksums(left_path.as_deref(), right_path.as_deref())
+            })
+            .await?;
+            to_json(&result)
+        }
+        "file_compare_migrate" => {
+            let src_path = arg_str(&args, "srcPath")?;
+            let dst_dir = arg_str(&args, "dstDir")?;
+            let rel_path = arg_str(&args, "relPath")?;
+            let result = run_blocking(move || {
+                compare::migrate_file(src_path.as_ref(), dst_dir.as_ref(), &rel_path)
+            })
+            .await?;
+            to_json(&result)
+        }
+        "file_compare_sync" => {
+            let src_dir = arg_str(&args, "srcDir")?;
+            let dst_dir = arg_str(&args, "dstDir")?;
+            let result = run_blocking(move || {
+                compare::sync_directories(src_dir.as_ref(), dst_dir.as_ref())
+            })
+            .await?;
+            to_json(&result)
+        }
         "file_checksum" => {
             let path = arg_str(&args, "path")?;
             let result = run_blocking(move || checksum::compute_file(&PathBuf::from(path))).await?;
@@ -900,8 +988,8 @@ mod tests {
         // Port 0 picks a free ephemeral port so the test never collides with a running app.
         let started = start(Some(0)).await.unwrap();
         assert!(started.running);
-        assert_eq!(started.tool_count, 23);
-        assert_eq!(started.tools.len(), 23);
+        assert_eq!(started.tool_count, 27);
+        assert_eq!(started.tools.len(), 27);
         assert_eq!(started.endpoint, format!("http://127.0.0.1:{}/mcp", started.port));
         let port = started.port;
 
@@ -911,7 +999,7 @@ mod tests {
         let health: Value = serde_json::from_str(&body).unwrap();
         assert_eq!(health["name"], "omini-orion");
         assert_eq!(health["protocolVersion"], "2024-11-05");
-        assert_eq!(health["toolCount"], 23);
+        assert_eq!(health["toolCount"], 27);
 
         // initialize.
         let response = rpc(
@@ -960,6 +1048,10 @@ mod tests {
             "quick_pack",
             "batch_unzip",
             "unzip_scan_dir",
+            "file_compare_dirs",
+            "file_compare_checksum",
+            "file_compare_migrate",
+            "file_compare_sync",
             "file_checksum",
             "textconf_format",
             "textconf_validate",

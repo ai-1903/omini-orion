@@ -1,6 +1,9 @@
 //! Thin Tauri adapter: every command here delegates to `orion-core`.
 
+mod compare_commands;
 mod settings;
+
+use orion_core::compare::LanShareSessionManager;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -108,17 +111,6 @@ async fn unzip_scan_dir(dir: String) -> Result<UnzipScanResult> {
 #[tauri::command]
 async fn file_checksum(path: String) -> Result<ChecksumResult> {
     run_blocking(move || checksum::compute_file(&PathBuf::from(path))).await
-}
-
-#[tauri::command]
-fn read_text_file(path: String) -> Result<String> {
-    std::fs::read_to_string(path).map_err(Into::into)
-}
-
-#[tauri::command]
-fn write_text_file(path: String, content: String) -> Result<()> {
-    std::fs::write(path, content)?;
-    Ok(())
 }
 
 #[tauri::command]
@@ -765,6 +757,7 @@ fn setup_incoming_handler(app_handle: AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(Arc::new(LanShareSessionManager::new()))
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec!["--silent"]),
@@ -843,8 +836,18 @@ pub fn run() {
             batch_unzip,
             unzip_scan_dir,
             file_checksum,
-            read_text_file,
-            write_text_file,
+            compare_commands::compare_directories,
+            compare_commands::compare_file_checksums,
+            compare_commands::compare_migrate_file,
+            compare_commands::compare_sync_directories,
+            compare_commands::reveal_in_file_manager,
+            compare_commands::open_with_default_app,
+            compare_commands::read_text_file,
+            compare_commands::write_text_file,
+            compare_commands::open_omini_editor_window,
+            compare_commands::compare_pack_and_share_lan,
+            compare_commands::lan_share_session_status,
+            compare_commands::lan_share_session_stop,
             textconf_format,
             textconf_validate,
             textconf_convert,
@@ -899,6 +902,9 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building Omini ORION")
         .run(|app_handle, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                app_handle.state::<Arc<LanShareSessionManager>>().stop_all();
+            }
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen { .. } = event {
                 show_main_window(app_handle);

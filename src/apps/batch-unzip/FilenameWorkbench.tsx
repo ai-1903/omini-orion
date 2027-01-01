@@ -1,5 +1,6 @@
+import DeleteButton from "../../components/DeleteButton";
 import { useRef, useState } from "react";
-import { Button, Card, Field, Select, Subtitle1, Text, ToggleButton, tokens } from "@fluentui/react-components";
+import { Button, Card, Field, Dropdown, Option, Subtitle1, Text, ToggleButton, tokens } from "@fluentui/react-components";
 import { StaggerItem } from "../../components/Motion";
 
 export interface FilenameToken {
@@ -111,12 +112,12 @@ export default function FilenameWorkbench({ scan, rules, onChange, template, sta
       <Text>共找到 {scan.archives.length} 个压缩包{mixed ? "，命名格式不一，当前示例为" : "，命名格式为"} {pattern}</Text>
       {scan.archives.length > 1 && (
         <Field label="示例文件">
-          <Select value={String(sample)} onChange={(_, data) => {
-            setSample(Number(data.value));
+          <Dropdown style={{ minWidth: 0 }} selectedOptions={[String(sample)]} value={archive.fileName} onOptionSelect={(_, data) => {
+            setSample(Number(data.optionValue));
             setExpanded([]);
           }}>
-            {scan.archives.map((a, i) => <option key={a.fileName} value={i}>{a.fileName}</option>)}
-          </Select>
+            {scan.archives.map((a, i) => <Option key={a.fileName} value={String(i)}>{a.fileName}</Option>)}
+          </Dropdown>
         </Field>
       )}
       <Text>双击拆分字符，单击按顺序选取，再次单击取消选择。</Text>
@@ -130,7 +131,7 @@ export default function FilenameWorkbench({ scan, rules, onChange, template, sta
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
         <Button size="small" disabled={!expanded.length} onClick={() => setExpanded([])}>收起拆分</Button>
-        <Button size="small" disabled={!rules.length} onClick={() => onChange([])}>清空选择</Button>
+        <DeleteButton size="small" disabled={!rules.length} message="确定清空已选规则吗？" onConfirm={() => onChange([])}>清空选择</DeleteButton>
         <Button size="small" onClick={onInsert}>{"插入 {filename}"}</Button>
       </div>
       <Text weight="semibold">{"已选 {filename} 规则："}{rules.length ? rules.map(describe).join(" + ") : "完整文件名（不含扩展名）"}</Text>

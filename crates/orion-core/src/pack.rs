@@ -82,6 +82,7 @@ impl<W: Write, F: FnMut(u8)> Write for ProgressWriter<'_, W, F> {
 }
 
 fn append_inputs<W: Write>(builder: &mut tar::Builder<W>, paths: &[PathBuf]) -> Result<()> {
+    builder.follow_symlinks(false);
     for path in paths {
         let name = path
             .file_name()

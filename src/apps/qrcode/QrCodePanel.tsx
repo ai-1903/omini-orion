@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  Button, Caption1, Field, Input, Select, Slider, Subtitle1, Switch, Tab, TabList,
+  Button, Caption1, Field, Input, Dropdown, Option, Slider, Subtitle1, Switch, Tab, TabList,
   Text, Textarea, makeStyles, tokens,
 } from "@fluentui/react-components";
 import { ArrowDownload20Regular, Image20Regular, QrCode24Regular } from "@fluentui/react-icons";
@@ -164,9 +164,9 @@ export default function QrCodePanel() {
   function select(key: keyof typeof choices, label: string) {
     return (
       <Field label={label}>
-        <Select value={d[key]} onChange={(_, data) => update({ [key]: data.value })}>
-          {Object.entries(choices[key]).map(([value, title]) => <option key={value} value={value}>{title}</option>)}
-        </Select>
+        <Dropdown style={{ minWidth: 0 }} selectedOptions={[d[key]]} value={Object.entries(choices[key]).find(([v]) => v === d[key])?.[1]} onOptionSelect={(_, data) => update({ [key]: data.optionValue })}>
+          {Object.entries(choices[key]).map(([value, title]) => <Option key={value} value={value}>{title}</Option>)}
+        </Dropdown>
       </Field>
     );
   }
@@ -259,9 +259,9 @@ export default function QrCodePanel() {
         <div className={styles.grid}>
           {select("ecLevel", "容错率")}
           <Field label="尺寸（像素）">
-            <Select value={String(d.size)} onChange={(_, data) => update({ size: Number(data.value) })}>
-              {[256, 320, 512, 1024].map(size => <option key={size}>{size}</option>)}
-            </Select>
+            <Dropdown style={{ minWidth: 0 }} selectedOptions={[String(d.size)]} value={String(d.size)} onOptionSelect={(_, data) => update({ size: Number(data.optionValue) })}>
+              {[256, 320, 512, 1024].map(size => <Option key={size}>{String(size)}</Option>)}
+            </Dropdown>
           </Field>
         </div>
       </div>

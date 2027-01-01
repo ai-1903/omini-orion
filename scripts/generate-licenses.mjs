@@ -225,6 +225,15 @@ function main() {
     ...collectNpmPackages(),
     ...collectCargoPackages(),
     ...collectSidecarPackages(),
+    {
+      name: "Maple Mono CN",
+      version: "7.9",
+      ecosystem: "font",
+      license: "OFL-1.1",
+      description: "Bundled Medium Regular and Medium Italic font files.",
+      url: "https://github.com/subframe7536/maple-font",
+      notice: readFileSync(join(ROOT, "src/assets/fonts/MapleMono-LICENSE.txt"), "utf8"),
+    },
   ]);
 
   const output = {

@@ -1,0 +1,35 @@
+@font-face {
+  font-family: "Maple Mono CN";
+  src: url("../assets/fonts/MapleMono-CN-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Maple Mono CN";
+  src: url("../assets/fonts/MapleMono-CN-MediumItalic.ttf") format("truetype");
+  font-weight: 500;
+  font-style: italic;
+  font-display: swap;
+}
+
+:root {
+  --code-bg: #FFFFFF;
+  --code-text: #000000;
+  --code-keyword: #9B2393;
+  --code-string: #C41A16;
+  --code-number: #1C00CF;
+  --code-comment: #5D6C79;
+  --code-key: #326D74;
+}
+
+:root[data-code-dark] {
+  --code-bg: #1F1F24;
+  --code-text: #FFFFFF;
+  --code-keyword: #FC5FA3;
+  --code-string: #FC6A5D;
+  --code-number: #D0BF69;
+  --code-comment: #6C7986;
+  --code-key: #5DD8FF;
+}

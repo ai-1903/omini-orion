@@ -40,7 +40,7 @@ fn slot() -> &'static Mutex<Option<Running>> {
 }
 
 /// Best-effort local network IP of this machine.
-fn local_ip() -> IpAddr {
+pub(crate) fn local_ip() -> IpAddr {
     UdpSocket::bind("0.0.0.0:0")
         .and_then(|s| {
             s.connect("8.8.8.8:80")?;
@@ -50,7 +50,7 @@ fn local_ip() -> IpAddr {
         .unwrap_or(IpAddr::from([127, 0, 0, 1]))
 }
 
-fn percent_encode(s: &str) -> String {
+pub(crate) fn percent_encode(s: &str) -> String {
     let mut out = String::new();
     for b in s.bytes() {
         match b {
@@ -81,7 +81,7 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-fn html_escape(s: &str) -> String {
+pub(crate) fn html_escape(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
@@ -89,7 +89,7 @@ fn html_escape(s: &str) -> String {
 }
 
 /// Formats a byte count into a compact human-readable size (`B` / `KB` / `MB` / `GB`).
-fn human_size(bytes: u64) -> String {
+pub(crate) fn human_size(bytes: u64) -> String {
     const UNITS: [&str; 4] = ["B", "KB", "MB", "GB"];
     if bytes < 1024 {
         return format!("{bytes} B");
@@ -855,6 +855,9 @@ mod tests {
     use super::*;
     use std::io::Read;
 
+    // Tests that start the process-wide server must not stop each other's instance.
+    static SERVER_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     #[test]
     fn percent_roundtrip() {
         let name = "文件 1 & two.txt";
@@ -874,6 +877,7 @@ mod tests {
     #[test]
     fn start_and_stop() {
         let dir = std::env::temp_dir();
+        let _guard = SERVER_LOCK.lock().unwrap();
         let info = start(&dir, None).unwrap();
         assert!(info.port > 0);
         assert!(status().is_some());
@@ -911,6 +915,7 @@ mod tests {
         std::fs::write(dir.join("a.txt"), b"alpha").unwrap();
         std::fs::write(dir.join("b.bin"), [0u8, 1, 2, 3]).unwrap();
 
+        let _guard = SERVER_LOCK.lock().unwrap();
         let info = start(&dir, None).unwrap();
         let response = std::panic::catch_unwind(|| {
             let mut stream = std::net::TcpStream::connect(("127.0.0.1", info.port)).unwrap();
@@ -962,6 +967,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let _ = std::fs::remove_file(dir.join("unused"));
 
+        let _guard = SERVER_LOCK.lock().unwrap();
         let info = start(&dir, None).unwrap();
         let raw = {
             let mut stream = std::net::TcpStream::connect(("127.0.0.1", info.port)).unwrap();
