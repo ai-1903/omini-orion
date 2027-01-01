@@ -257,7 +257,7 @@ export default function HomePage({
             </Card>
           </StaggerItem>
 
-          <StaggerItem delay={90}>
+          {desktopMode && <StaggerItem delay={90}>
             <Card
               appearance="outline"
               className={styles.statCard}
@@ -293,7 +293,7 @@ export default function HomePage({
                 </Caption1>
               </div>
             </Card>
-          </StaggerItem>
+          </StaggerItem>}
 
           <StaggerItem delay={140}>
             <Card appearance="outline" className={styles.statCard}>

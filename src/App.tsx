@@ -25,6 +25,9 @@ import MegaMenu from "./components/MegaMenu";
 import { PageEnter } from "./components/Motion";
 import { call, isTauri } from "./lib/ipc";
 
+const PortGuardPanel = lazy(() => import("./apps/port-guard/PortGuardPanel"));
+const MediaTransferPanel = lazy(() => import("./apps/media-transfer/MediaTransferPanel"));
+const CoderPanel = lazy(() => import("./apps/coder/CoderPanel"));
 const ChatNetworkPanel = lazy(() => import("./apps/chat-network/ChatNetworkPanel"));
 const DownloadAssistantPanel = lazy(() => import("./apps/download-assistant/DownloadAssistantPanel"));
 const FileTransferPanel = lazy(() => import("./apps/file-transfer/FileTransferPanel"));
@@ -103,6 +106,12 @@ const useStyles = makeStyles({
 
 function Panel({ id }: { id: AppId }) {
   switch (id) {
+    case "port-guard":
+      return <PortGuardPanel />;
+    case "media-transfer":
+      return <MediaTransferPanel />;
+    case "coder":
+      return <CoderPanel />;
 
     case "quick-pack":
       return <QuickPackPanel />;
@@ -155,6 +164,7 @@ export default function App() {
   }
 
   function handleSelectApp(id: AppId) {
+    if (!APPS.some(app => app.id === id)) return;
     setSettingsOpen(false);
     setActive(id);
     setOpenMenu(null);

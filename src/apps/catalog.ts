@@ -1,3 +1,4 @@
+import { isTauri } from "../lib/ipc";
 import { BRAND } from "../lib/brand";
 import type { AppDef, MenuCategoryDef } from "./types";
 
@@ -37,7 +38,7 @@ export const MENU_CATEGORIES: MenuCategoryDef[] = [
  * The App Matrix catalog. Adding a new app = add it here + a panel in
  * `src/apps/<id>/` + the matching command in `src-tauri` and module in `orion-core`.
  */
-export const APPS: AppDef[] = [
+const catalog: AppDef[] = [
   {
     id: "quick-pack",
     name: "快速打包",
@@ -127,4 +128,30 @@ export const APPS: AppDef[] = [
     icon: "transfer",
     tag: "局域网",
   },
+  {
+    id: "port-guard",
+    name: "端口监护",
+    subtitle: "查看监听端口与占用进程",
+    description: "查看本机监听端口与占用进程，支持搜索过滤与一键释放",
+    category: "network",
+    icon: "port-guard",
+  },
+  {
+    id: "media-transfer",
+    name: "Media Transfer",
+    subtitle: "批量转换图片与调整尺寸",
+    description: "批量转换图片格式（PNG / JPEG / WebP / BMP / ICO）、调整尺寸与清除 EXIF 隐私",
+    category: "tools",
+    icon: "media-transfer",
+  },
+  {
+    id: "coder",
+    name: "Coder",
+    subtitle: "编码互转、JWT、时间戳与 UUID",
+    description: "Base64 / UTF-8 / Unicode / URL 互转、JWT 解析、UTC 时间戳与时差转换、UUID 生成",
+    category: "edit",
+    icon: "coder",
+  },
 ];
+
+export const APPS = isTauri() ? catalog : catalog.filter(app => app.id !== "file-transfer");

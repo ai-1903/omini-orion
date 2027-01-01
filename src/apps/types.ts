@@ -1,4 +1,7 @@
 export type AppId =
+  | "port-guard"
+  | "media-transfer"
+  | "coder"
   | "chat-network"
   | "download-assistant"
   | "file-transfer"
@@ -22,6 +25,9 @@ export type MenuCategoryId =
 export type TopMenuId = "omini" | MenuCategoryId;
 
 export type IconName =
+  | "port-guard"
+  | "media-transfer"
+  | "coder"
   | "chat"
   | "download"
   | "transfer"

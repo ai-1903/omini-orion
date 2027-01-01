@@ -11,6 +11,8 @@ use tauri::Manager;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct AppSettings {
+    pub lan_workbench_enabled: bool,
+    pub lan_workbench_port: u16,
     pub auto_check_update: bool,
     pub update_channel: String,
     pub auto_start_silent: bool,
@@ -29,6 +31,8 @@ pub struct AppSettings {
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
+            lan_workbench_enabled: false,
+            lan_workbench_port: 9008,
             auto_check_update: true,
             update_channel: "stable".into(),
             auto_start_silent: false,

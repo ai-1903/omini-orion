@@ -1,5 +1,8 @@
 import type { ReactElement } from "react";
 import {
+  Shield24Regular,
+  Image24Regular,
+  CodeBlock24Regular,
   ArrowDownload24Regular,
   ArrowUpload24Regular,
   DocumentCopyRegular,
@@ -14,6 +17,9 @@ import {
 import type { IconName } from "./types";
 
 const ICONS: Record<IconName, ReactElement> = {
+  "port-guard": <Shield24Regular />,
+  "media-transfer": <Image24Regular />,
+  "coder": <CodeBlock24Regular />,
   chat: <ChatMultiple24Regular />,
   download: <ArrowDownload24Regular />,
   transfer: <ArrowUpload24Regular />,

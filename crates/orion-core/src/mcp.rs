@@ -410,6 +410,38 @@ fn tool_catalog() -> Vec<Value> {
             }
         }),
         json!({
+            "name": "port_guard_list",
+            "description": "List listening TCP and bound UDP ports with local addresses and process owners. PID 0 indicates an unavailable owner.",
+            "inputSchema": { "type": "object", "properties": {} }
+        }),
+        json!({
+            "name": "port_guard_kill",
+            "description": "Terminate the process with this PID (SIGTERM on Unix, forced termination on Windows). Unsaved work may be lost.",
+            "annotations": { "destructiveHint": true },
+            "inputSchema": {
+                "type": "object",
+                "properties": { "pid": { "type": "integer", "minimum": 2, "maximum": 4294967295u64 } },
+                "required": ["pid"]
+            }
+        }),
+        json!({
+            "name": "media_convert_images",
+            "description": "Convert local images without overwriting files. Resize within optional bounds. ICO is limited to 256 pixels per side.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "inputs": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+                    "targetFormat": { "type": "string", "enum": ["png","jpeg","webp","bmp","ico"] },
+                    "quality": { "type": "integer", "minimum": 1, "maximum": 100, "default": 85 },
+                    "maxWidth": { "type": "integer", "minimum": 1 },
+                    "maxHeight": { "type": "integer", "minimum": 1 },
+                    "stripMetadata": { "type": "boolean", "default": true, "description": "Set false to retain EXIF for JPEG and PNG." },
+                    "outputDir": { "type": "string" }
+                },
+                "required": ["inputs", "targetFormat"]
+            }
+        }),
+        json!({
             "name": "file_checksum",
             "description": "Compute the MD5 and SHA-256 checksums of a file.",
             "inputSchema": {
@@ -761,6 +793,16 @@ async fn call_tool(name: &str, args: Value) -> std::result::Result<String, Strin
             .await?;
             to_json(&result)
         }
+        "port_guard_list" => to_json(&run_blocking(crate::port_guard::list_listening_ports).await?),
+        "port_guard_kill" => {
+            let pid = serde_json::from_value(args["pid"].clone()).map_err(|e| e.to_string())?;
+            run_blocking(move || crate::port_guard::kill_process(pid)).await?;
+            Ok("Process termination requested".into())
+        }
+        "media_convert_images" => {
+            let req = serde_json::from_value(args).map_err(|e| e.to_string())?;
+            to_json(&run_blocking(move || crate::media::convert_images(req)).await?)
+        }
         "file_checksum" => {
             let path = arg_str(&args, "path")?;
             let result = run_blocking(move || checksum::compute_file(&PathBuf::from(path))).await?;
@@ -988,8 +1030,8 @@ mod tests {
         // Port 0 picks a free ephemeral port so the test never collides with a running app.
         let started = start(Some(0)).await.unwrap();
         assert!(started.running);
-        assert_eq!(started.tool_count, 27);
-        assert_eq!(started.tools.len(), 27);
+        assert_eq!(started.tool_count, 30);
+        assert_eq!(started.tools.len(), 30);
         assert_eq!(started.endpoint, format!("http://127.0.0.1:{}/mcp", started.port));
         let port = started.port;
 
@@ -999,7 +1041,7 @@ mod tests {
         let health: Value = serde_json::from_str(&body).unwrap();
         assert_eq!(health["name"], "omini-orion");
         assert_eq!(health["protocolVersion"], "2024-11-05");
-        assert_eq!(health["toolCount"], 27);
+        assert_eq!(health["toolCount"], 30);
 
         // initialize.
         let response = rpc(
@@ -1052,6 +1094,9 @@ mod tests {
             "file_compare_checksum",
             "file_compare_migrate",
             "file_compare_sync",
+            "port_guard_list",
+            "port_guard_kill",
+            "media_convert_images",
             "file_checksum",
             "textconf_format",
             "textconf_validate",

@@ -12,6 +12,8 @@ export function settingsSection(value: unknown): SettingsSection {
 }
 
 export interface AppSettings {
+  lanWorkbenchEnabled: boolean;
+  lanWorkbenchPort: number;
   codeBlockDarkMode: boolean;
   codeFontMode: "builtin" | "system" | "custom";
   codeFontCustom: string;
@@ -29,6 +31,8 @@ export interface AppSettings {
 
 const key = "orion.settings";
 const defaults: AppSettings = {
+  lanWorkbenchEnabled: false,
+  lanWorkbenchPort: 9008,
   codeBlockDarkMode: false,
   codeFontMode: "builtin",
   codeFontCustom: "",

@@ -287,7 +287,7 @@ export default function TopNavBar({
         </div>
 
         <div className={styles.rightGroup}>
-          {transferSummary && (
+          {isTauri() && transferSummary && (
             <button
               type="button"
               className={styles.livePill}

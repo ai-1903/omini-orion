@@ -3,6 +3,7 @@
 mod compare_commands;
 mod download_progress;
 mod settings;
+mod lan_workbench;
 
 use orion_core::compare::LanShareSessionManager;
 
@@ -18,7 +19,9 @@ use orion_core::localsend::{
     self, OminiNetPeer, OminiNetSendResult, OminiNetStatus, TransferProgress,
 };
 use orion_core::mcp::McpStatus;
+use orion_core::media::{self, ConvertImageRequest, ConvertedImageItem};
 use orion_core::pack::PackMode;
+use orion_core::port_guard::{self, PortEntry};
 use orion_core::qrcode::QrOptions;
 use orion_core::textconf::DocFormat;
 use orion_core::transfer::TransferInfo;
@@ -107,6 +110,26 @@ async fn batch_unzip(
 #[tauri::command]
 async fn unzip_scan_dir(dir: String) -> Result<UnzipScanResult> {
     run_blocking(move || unzip::scan_dir(&PathBuf::from(dir))).await
+}
+
+#[tauri::command]
+async fn port_guard_list() -> Result<Vec<PortEntry>> {
+    run_blocking(port_guard::list_listening_ports).await
+}
+
+#[tauri::command]
+async fn port_guard_kill(pid: u32) -> Result<()> {
+    run_blocking(move || port_guard::kill_process(pid)).await
+}
+
+#[tauri::command]
+async fn media_estimate_size(req: ConvertImageRequest) -> Result<u64> {
+    run_blocking(move || media::estimate_converted_bytes(req)).await
+}
+
+#[tauri::command]
+async fn media_convert_images(req: ConvertImageRequest) -> Result<Vec<ConvertedImageItem>> {
+    run_blocking(move || media::convert_images(req)).await
 }
 
 #[tauri::command]
@@ -246,8 +269,8 @@ fn settings_get(app: AppHandle) -> Result<AppSettings> {
 }
 
 #[tauri::command]
-async fn settings_update(app: AppHandle, settings: AppSettings) -> Result<AppSettings> {
-    settings::save(&app, &settings)?;
+async fn settings_update(app: AppHandle, mut settings: AppSettings) -> Result<AppSettings> {
+    lan_workbench::save_preferences(&app, &mut settings).await?;
     settings::set_hide_dock_in_background(settings.hide_dock_in_background);
 
     // Push downloader settings to a running aria2 engine (no-op when stopped).
@@ -769,6 +792,7 @@ fn setup_incoming_handler(app_handle: AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(lan_workbench::Workbench::default())
         .manage(download_progress::DownloadProgress::default())
         .manage(Arc::new(LanShareSessionManager::new()))
         .plugin(tauri_plugin_autostart::init(
@@ -784,6 +808,7 @@ pub fn run() {
 
             let handle = app.handle().clone();
             let stored_settings = settings::load(&handle);
+            tauri::async_runtime::block_on(lan_workbench::initialize(&handle, &stored_settings));
             settings::set_hide_dock_in_background(stored_settings.hide_dock_in_background);
 
             // Closing the window keeps Omini ORION running in the system tray.
@@ -848,6 +873,12 @@ pub fn run() {
             pack_paths,
             batch_unzip,
             unzip_scan_dir,
+            port_guard_list,
+            port_guard_kill,
+            media_convert_images,
+            media_estimate_size,
+            lan_workbench::lan_workbench_status,
+            lan_workbench::lan_workbench_apply,
             file_checksum,
             compare_commands::compare_directories,
             compare_commands::compare_file_checksums,
@@ -916,6 +947,7 @@ pub fn run() {
         .expect("error while building Omini ORION")
         .run(|app_handle, event| {
             if matches!(event, tauri::RunEvent::Exit) {
+                tauri::async_runtime::block_on(lan_workbench::shutdown(app_handle));
                 app_handle.state::<Arc<LanShareSessionManager>>().stop_all();
             }
             #[cfg(target_os = "macos")]

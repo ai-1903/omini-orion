@@ -1,15 +1,16 @@
 import UpdatePanel, { type UpdateProps } from "./UpdatePanel";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
+  Toast, Toaster, ToastTitle, useId, useToastController,
   Badge, Button, Dropdown, Field, Option, Caption1, Card, Input, Link, Subtitle1, Switch, Tab, TabList,
   Text, Title3, makeStyles, tokens,
 } from "@fluentui/react-components";
-import { ColorRegular, Folder20Regular, ArrowDownload20Regular, ArrowSyncRegular, Info20Regular, Rocket20Regular, Search20Regular, Settings20Regular } from "@fluentui/react-icons";
+import { Copy20Regular, ColorRegular, Folder20Regular, ArrowDownload20Regular, ArrowSyncRegular, Info20Regular, Rocket20Regular, Search20Regular, Settings20Regular } from "@fluentui/react-icons";
 import icon from "../assets/app-icon.png";
 import { packages } from "../assets/licenses.json";
 import { BRAND } from "../lib/brand";
 import DownloadPreferences from "./DownloadPreferences";
-import { call, isTauri } from "../lib/ipc";
+import { call, errorText, isTauri } from "../lib/ipc";
 import { settingsSection, type SettingsSection } from "../lib/settings";
 import { PageEnter } from "./Motion";
 
@@ -101,6 +102,96 @@ function About({ version }: { version: string }) {
   );
 }
 
+interface LanStatus {
+  running: boolean;
+  port: number;
+  url: string | null;
+  error: string | null;
+}
+
+function LanWorkbench({ settings, saving }: Pick<Props, "settings" | "saving">) {
+  const styles = useStyles();
+  const toasterId = useId("lan-workbench");
+  const { dispatchToast } = useToastController(toasterId);
+  const [status, setStatus] = useState<LanStatus>();
+  const [port, setPort] = useState(String(settings.lanWorkbenchPort));
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState("");
+  const enabled = status ? status.running || !!status.error : settings.lanWorkbenchEnabled;
+  const url = status?.url;
+
+  useEffect(() => {
+    let active = true;
+    call<LanStatus>("lan_workbench_status").then(result => {
+      if (!active) return;
+      setStatus(result);
+      setPort(String(result.port));
+      setError(result.error ?? "");
+    }).catch(e => { if (active) setError(errorText(e)); })
+      .finally(() => { if (active) setBusy(false); });
+    return () => { active = false; };
+  }, []);
+
+  function notify(message: string, intent: "success" | "error") {
+    dispatchToast(<Toast><ToastTitle>{message}</ToastTitle></Toast>, { intent });
+  }
+
+  async function apply(next: boolean) {
+    // A malformed draft must never prevent switching off the listener.
+    const value = next ? Number(port) : status?.port ?? settings.lanWorkbenchPort;
+    if (!Number.isInteger(value) || value < 1 || value > 65535) {
+      notify("请输入 1 到 65535 之间的整数端口", "error");
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await call<LanStatus>("lan_workbench_apply", { enabled: next, port: value });
+      setStatus(result);
+      setPort(String(result.port));
+      setError("");
+      notify(result.url ? "已生效：局域网工作台运行在 " + result.url : "已关闭局域网工作台", "success");
+    } catch (e) {
+      setError(errorText(e));
+      notify(errorText(e), "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className={styles.item}>
+      <Toaster toasterId={toasterId} />
+      <div className={styles.row}>
+        <div style={{ display: "grid", flex: "1 1 180px", gap: 4 }}>
+          <Text weight="semibold">对局域网开放工作台</Text>
+          <Caption1 style={{ color: tokens.colorNeutralForeground2 }}>
+            开启后随应用启动。局域网设备无需登录即可通过 HTTP 访问，请仅在可信网络中使用。
+          </Caption1>
+        </div>
+        <Switch aria-label="对局域网开放工作台" checked={enabled} disabled={busy || saving}
+          onChange={(_, d) => void apply(d.checked)} />
+      </div>
+      <div className={styles.row} style={{ justifyContent: "flex-start", alignItems: "end" }}>
+        <Field label="工作台局域网端口">
+          <Input type="number" min={1} max={65535} value={port} disabled={busy}
+            onChange={(_, d) => setPort(d.value)} />
+        </Field>
+        <Button disabled={!enabled || busy || saving} onClick={() => void apply(true)}>应用</Button>
+      </div>
+      {url && <div className={styles.row} style={{ justifyContent: "flex-start" }}>
+        <Badge appearance="tint" color="success">{url}</Badge>
+        <Button size="small" icon={<Copy20Regular />} onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(url);
+            notify("已复制工作台地址", "success");
+          } catch { notify("无法复制工作台地址", "error"); }
+        }}>复制</Button>
+      </div>}
+      {error && <Text role="alert" style={{ color: tokens.colorStatusDangerForeground1 }}>{error}</Text>}
+    </div>
+  );
+}
+
 interface Props extends UpdateProps {
   section: SettingsSection;
   onSectionChange: (section: SettingsSection) => void;
@@ -180,6 +271,7 @@ export default function SettingsPage(props: Props) {
                 </div>
               ))}
               {error && <Text role="alert" style={{ color: tokens.colorStatusDangerForeground1 }}>{error}</Text>}
+              {section === "general" && isTauri() && <LanWorkbench settings={settings} saving={saving} />}
               {section === "general" && <Button style={{ alignSelf: "start" }} disabled={saving} onClick={onReplay}>重新查看「开始」欢迎页</Button>}
             </Card>
           )}
